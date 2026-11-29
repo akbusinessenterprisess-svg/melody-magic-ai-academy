@@ -26,8 +26,9 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
+          name: academy-pages-${{ github.run_id }}
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
-
-# Trigger a clean Pages deployment after the duplicate-artifact retry.
+        with:
+          artifact_name: academy-pages-${{ github.run_id }}
