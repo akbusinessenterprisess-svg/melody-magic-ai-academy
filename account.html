@@ -10,4 +10,4 @@ $('signup').onclick=async()=>{try{const name=$('name').value.trim(),email=$('ema
 $('login').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);status.textContent='Signed in. Opening Student Hub…';location.href='./student.html'}catch(e){status.textContent=e.message}};
 $('logout').onclick=async()=>{await signOut(auth);status.textContent='Signed out.'};
 onAuthStateChanged(auth,user=>{$('logout').hidden=!user;if(user)status.textContent='Signed in as '+(user.displayName||user.email)});
-</script></body></html>
+</script><p class="muted" style="text-align:center;margin:18px 0"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></p></body></html>
