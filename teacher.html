@@ -12,7 +12,7 @@
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import {getAI,GoogleAIBackend,getLiveGenerativeModel,ResponseModality,getGenerativeModel,startAudioConversation} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-ai.js";
-const $=id=>document.getElementById(id);let gender='male',app=null,ai=null,liveController=null,chatModel=null,chatSession=null,lastLesson='';
+const $=id=>document.getElementById(id);const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:288a73e16c3c65cf439656",measurementId:"G-HFV3D6F6NN"};let gender='male',app=null,ai=null,liveController=null,chatModel=null,chatSession=null,lastLesson='';
 const lessons={
 singing:"Lesson 1: Healthy breathing and steady tone. Sit or stand comfortably. Relax your jaw and shoulders. Inhale gently for 4 counts; release a soft S for 6 counts. Repeat three times, then hum one comfortable pitch. I will ask: why should we avoid pushing the voice?",
 guitar:"Lesson 1: Your guitar strings. From thickest to thinnest, standard tuning is E, A, D, G, B, E. Listen and name the strings. Try plucking one string at a time with relaxed hands. Question: what is the thinnest string called?",
@@ -27,7 +27,7 @@ function addMsg(who,text,cls=''){const div=document.createElement('div');div.cla
 function getConfig(){try{return JSON.parse(localStorage.getItem('mmacademy-firebase-config')||'{}')}catch{return {}}}
 function saveConfig(){const conf={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim(),storageBucket:$('storageBucket').value.trim(),messagingSenderId:$('messagingSenderId').value.trim()};if(!conf.apiKey||!conf.projectId||!conf.appId){status('Please enter apiKey, projectId and appId.');return false;}localStorage.setItem('mmacademy-firebase-config',JSON.stringify(conf));setupAI(conf);status('Firebase config saved. AI connection initialized.');return true}
 function setupAI(conf){try{if(app) return;app=initializeApp(conf);ai=getAI(app,{backend:new GoogleAIBackend()});chatModel=getGenerativeModel(ai,{model:'gemini-3.8-flash',systemInstruction:teacherPrompt()});chatSession=chatModel.startChat();}catch(e){status('Firebase initialization error: '+e.message)}}
-const conf=getConfig();if(conf.apiKey){for(const k of Object.keys(conf))if($(k))$(k).value=conf[k]||'';setupAI(conf);status('Config loaded. Text AI ready; live voice is available to test.');}
+const saved=getConfig();const conf=saved.apiKey?saved:DEFAULT_FIREBASE_CONFIG;for(const k of Object.keys(conf))if($(k))$(k).value=conf[k]||'';setupAI(conf);status('Firebase configured. AI initialized; start a live voice class to test.');
 $('saveConfig').onclick=saveConfig;$('clearConfig').onclick=()=>{localStorage.removeItem('mmacademy-firebase-config');location.reload()};
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');$('avatar').classList.toggle('female',g==='female');window.speechSynthesis?.cancel();}
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
