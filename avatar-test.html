@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>3D AI Teacher Test | Melody Magic Academy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080808;color:#f5f0e5;font:15px/1.5 system-ui,Arial}.wrap{width:min(900px,94%);margin:28px auto}.panel{background:#151216;border:1px solid #61451d;border-radius:16px;padding:18px}.gold{color:#f5c542}h1{font-size:clamp(25px,5vw,38px);margin:5px 0}p{color:#c1b8aa}.avatar{height:430px;max-width:100%;margin:16px auto;background:radial-gradient(ellipse at 50% 40%,#55371d55,transparent 60%),#09090b;border-radius:14px;overflow:hidden}#avatar{width:100%;height:100%}.row{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}button,a{border:1px solid #d6a82d;background:#1c180e;color:#fff;border-radius:9px;padding:11px 14px;font:inherit;text-decoration:none;cursor:pointer}button.primary{background:#f5c542;color:#17120a;font-weight:800}button:disabled{opacity:.5;cursor:not-allowed}.status{color:#f5c542;min-height:26px;margin-top:12px}.small{font-size:12px;color:#a99f90}@media(max-width:600px){.avatar{height:340px}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="panel">
+<div class="gold"><b>MELODY MAGIC · AI MUSIC ACADEMY</b></div>
+<h1>Free 3D teacher test</h1>
+<p>This is a separate test page. It does not change your existing teacher or Firebase setup.</p>
+<div class="avatar" id="avatar"></div>
+<div class="row">
+<button id="male" class="primary">Male teacher</button>
+<button id="female">Female teacher</button>
+</div>
+<div class="row">
+<button id="start" class="primary">Start microphone lip-sync test</button>
+<button id="stop" disabled>Stop test</button>
+<a href="./teacher.html">Back to current AI teacher</a>
+</div>
+<div class="status" id="status">Loading the free 3D avatar…</div>
+<p class="small">For this test, speak into your microphone. The avatar will animate from the microphone audio. Use headphones and allow microphone access. This is a visual SDK test, not yet connected to the AI teacher's reply audio.</p>
+</div>
+</main>
+<script type="module">
+import { AVATARS, TalkingAvatar } from "https://esm.sh/@interviewflowai/talking-avatar@0.3.0?bundle";
+const $=id=>document.getElementById(id);
+let avatar,stream=null;
+function sayStatus(s){$("status").textContent=s}
+try{
+ avatar=new TalkingAvatar({container:$("avatar"),avatarUrl:AVATARS.male,onError:e=>sayStatus("Avatar error: "+e.message)});
+ await avatar.ready;
+ sayStatus("3D teacher loaded. Choose a teacher and start the microphone test.");
+}catch(e){sayStatus("Could not load the 3D avatar: "+e.message)}
+$("male").onclick=async()=>{if(!avatar)return;try{await avatar.setAvatar(AVATARS.male);$("male").classList.add("primary");$("female").classList.remove("primary");sayStatus("Male teacher selected.")}catch(e){sayStatus("Could not switch avatar: "+e.message)}};
+$("female").onclick=async()=>{if(!avatar)return;try{await avatar.setAvatar(AVATARS.female);$("female").classList.add("primary");$("male").classList.remove("primary");sayStatus("Female teacher selected.")}catch(e){sayStatus("Could not switch avatar: "+e.message)}};
+$("start").onclick=async()=>{try{if(!avatar)throw new Error("Avatar has not loaded yet.");$("start").disabled=true;sayStatus("Requesting microphone permission…");stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});await avatar.attachStream(stream);$("stop").disabled=false;sayStatus("Lip-sync test running. Speak now. Use headphones.");}catch(e){$("start").disabled=false;sayStatus("Microphone/avatar error: "+e.message)}};
+$("stop").onclick=()=>{try{avatar?.detachStream();stream?.getTracks().forEach(t=>t.stop())}catch{}stream=null;$("start").disabled=false;$("stop").disabled=true;sayStatus("Test stopped.")};
+window.addEventListener("beforeunload",()=>{try{avatar?.detachStream();avatar?.dispose();stream?.getTracks().forEach(t=>t.stop())}catch{}});
+</script>
+</body></html>
