@@ -29,3 +29,5 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+# Trigger a clean Pages deployment after the duplicate-artifact retry.
