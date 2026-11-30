@@ -161,10 +161,19 @@ async function beginVoiceConversation(){
   await liveSession.send('Start the lesson now. Greet the student warmly as their '+$('subject').selectedOptions[0].text+' teacher. Speak in '+$('voiceLang').selectedOptions[0].text+'. Briefly introduce yourself and ask one simple opening question.',true);
   voiceProcessing=false;
  }catch(err){
-  voiceMode=false;voiceProcessing=false;
   await cleanupLiveAudio();try{await liveSession?.close()}catch{}liveSession=null;liveController=null;
+  SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SpeechRecognitionCtor&&('speechSynthesis'in window)){
+   voiceMode=true;voiceProcessing=false;
+   $('voiceMessage').textContent='⏹️ Stop voice conversation';
+   $('chatStatus').textContent='Live audio is unavailable. Starting spoken conversation mode…';
+   const intro='Hello! I am your Melody Magic music teacher. Let us learn '+$('subject').selectedOptions[0].text+'. Please speak naturally; I will listen and reply aloud.';
+   read(intro,()=>{if(voiceMode)startListening()});
+   return;
+  }
+  voiceMode=false;voiceProcessing=false;
   $('voiceMessage').textContent='🎙️ Start live voice conversation';
-  $('chatStatus').textContent='Live voice could not start: '+(err.message||err)+'. Check microphone permission and browser support.';
+  $('chatStatus').textContent='Live voice could not start: '+(err.message||err)+'. This browser does not support spoken fallback; try Chrome and allow microphone access.';
  }
 }
 $('voiceMessage').onclick=async()=>{if(voiceMode){
