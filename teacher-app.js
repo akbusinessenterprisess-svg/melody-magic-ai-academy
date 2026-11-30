@@ -92,11 +92,14 @@ async function read(text,onDone){
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:selectedLang}
    }
   });
-  const result=await ttsModel.generateContent([{type:'text',text:spoken,speechMetadata:{style:gender==='female'?'Warm, clear, friendly female music teacher. Natural Indian pronunciation.':'Warm, clear, friendly male music teacher. Natural Indian pronunciation.'}}]);
-  const parts=result.response.inlineDataParts();
-  const audioPart=parts?.find(part=>String(part.mimeType||'').startsWith('audio/'));
-  if(!audioPart?.inlineData?.data)throw new Error('Gemini returned no audio data. Check Firebase AI Logic model access and App Check.');
-  const wavBytes=Uint8Array.from(atob(audioPart.inlineData.data),ch=>ch.charCodeAt(0));
+  const result=await ttsModel.generateContent([{text:spoken,speechMetadata:{style:gender==='female'?'Warm, clear, friendly female music teacher. Natural Indian pronunciation.':'Warm, clear, friendly male music teacher. Natural Indian pronunciation.'}}]);
+  const response=result.response;
+  const parts=response.inlineDataParts?.()||[];
+  const candidateParts=response.candidates?.[0]?.content?.parts||[];
+  const audioPart=parts.find(part=>String(part.mimeType||'').startsWith('audio/'))||candidateParts.find(part=>String(part.mimeType||part.inlineData?.mimeType||'').startsWith('audio/'));
+  const audioBase64=audioPart?.inlineData?.data||audioPart?.data;
+  if(!audioBase64){const detail=candidateParts.map(part=>Object.keys(part||{}).join(',')).join(' | ')||'no candidate parts';throw new Error('Gemini returned no audio data ('+detail+'). Check TTS model access and App Check.');}
+  const wavBytes=Uint8Array.from(atob(audioBase64),ch=>ch.charCodeAt(0));
   const audioBuffer=await ttsAudioContext.decodeAudioData(wavBytes.buffer.slice(0));
   try{ttsCurrentSource?.stop()}catch{}
   const source=ttsAudioContext.createBufferSource();source.buffer=audioBuffer;ttsCurrentSource=source;
