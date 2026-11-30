@@ -13,10 +13,13 @@ onAuthStateChanged(auth,async user=>{
    passed:readJSON('mmaPassedLessons',[]),
    practiceDate:localStorage.getItem('mmaPracticeDate')||'',
    practiceChecks:readJSON('mmaPracticeChecks',{}),
-   dailyMission:readJSON('mmaDailyMission',{}),\n   classroomProgress:readJSON('mma-classroom-progress',{})
+   dailyMission:readJSON('mmaDailyMission',{}),
+   classroomProgress:readJSON('mma-classroom-progress',{})
   };
   const cloud=snap.exists()?snap.data():{};
-  const classroomProgress={};\n  for(const course of new Set([...Object.keys(local.classroomProgress||{}),...Object.keys(cloud.classroomProgress||{})])){classroomProgress[course]=[...new Set([...(Array.isArray(local.classroomProgress?.[course])?local.classroomProgress[course]:[]),...(Array.isArray(cloud.classroomProgress?.[course])?cloud.classroomProgress[course]:[])])].sort((a,b)=>a-b);}\n  const passed=[...new Set([...(Array.isArray(local.passed)?local.passed:[]),...(Array.isArray(cloud.passed)?cloud.passed:[])])];
+  const classroomProgress={};
+  for(const course of new Set([...Object.keys(local.classroomProgress||{}),...Object.keys(cloud.classroomProgress||{})])){classroomProgress[course]=[...new Set([...(Array.isArray(local.classroomProgress?.[course])?local.classroomProgress[course]:[]),...(Array.isArray(cloud.classroomProgress?.[course])?cloud.classroomProgress[course]:[])])].sort((a,b)=>a-b);}
+  const passed=[...new Set([...(Array.isArray(local.passed)?local.passed:[]),...(Array.isArray(cloud.passed)?cloud.passed:[])])];
   const xp=Math.max(local.xp,Number(cloud.xp)||0,passed.length*25);
   const cloudPracticeDate=cloud.practiceDate||'';
   const practiceDate=cloudPracticeDate>local.practiceDate?cloudPracticeDate:local.practiceDate;
@@ -27,7 +30,8 @@ onAuthStateChanged(auth,async user=>{
   const missionDate=(cloudMission.date||'')>(localMission.date||'')?cloudMission.date:(localMission.date||'');
   const missionSource=cloudMission.date===missionDate?cloudMission:localMission;
   const dailyMission={date:missionDate,done:Array.isArray(missionSource.done)?missionSource.done.map(Boolean):[false,false,false]};
-  localStorage.setItem('mmaPassedLessons',JSON.stringify(passed));\n  localStorage.setItem('mma-classroom-progress',JSON.stringify(classroomProgress));
+  localStorage.setItem('mmaPassedLessons',JSON.stringify(passed));
+  localStorage.setItem('mma-classroom-progress',JSON.stringify(classroomProgress));
   localStorage.setItem('mmaXP',String(xp));
   if(practiceDate){localStorage.setItem('mmaPracticeDate',practiceDate);localStorage.setItem('mmaPracticeChecks',JSON.stringify(practiceChecks));}
   if(missionDate)localStorage.setItem('mmaDailyMission',JSON.stringify(dailyMission));
