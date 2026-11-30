@@ -10,7 +10,7 @@
 Open `account.html` to create an email/password account or sign in. Student Hub can then sync progress to that student's private Firestore document. The Firebase web configuration in `firebase.js` is intended for browser use; never add service-account credentials or private API secrets to this repository.
 
 ## Important
-The current teacher voice is browser text-to-speech, not a live human video teacher or a generative AI tutor. GitHub Pages serves the front end; Firebase supplies authentication and student progress storage.
+The AI Teacher uses Firebase AI Logic with Gemini 3.8 Flash for text lessons and Gemini Live API (`gemini-3.1-flash-live-preview`) for real-time, bidirectional voice conversation. Live API is a Preview feature and requires microphone permission, a supported browser, Firebase App Check and the Gemini Developer API. The on-screen CSS avatar is an illustration; it is not a real human video avatar. GitHub Pages serves the front end; Firebase supplies AI access, authentication and student progress storage.
 
 ## Current public website features
 - Public home page, starter course pages, Music Classroom, Practice Studio and AI Music Lab.
@@ -22,7 +22,7 @@ The current teacher voice is browser text-to-speech, not a live human video teac
 ## Commercial launch status (important)
 This repository is a learning-site prototype, not yet a complete paid academy. There is no payment gateway or paid-enrolment entitlement flow. Do not collect course payments through this site until a payment provider, server-side payment verification, refund process, and protected course access have been implemented and tested.
 
-The current AI teacher page has a browser speech / experimental Firebase AI voice path; the 3D avatar test is separate and is not yet integrated with the teacher's generated output audio. Do not advertise a fully working real-time 3D AI music instructor until the audio handshake, microphone permissions, voice output, lip-sync and student practice feedback have been tested end to end.
+The AI Teacher now includes a Gemini Live audio path and a browser speech-recognition fallback. Firebase's Live API SDK integration is Preview, and a connection can be limited to about 10 minutes; audio-only session context is limited to about 15 minutes. The CSS avatar does not yet lip-sync to the generated Live audio. Do not advertise a fully working real-time human video instructor or automatic performance grading until those features have been implemented and tested end to end.
 
 ## Before accepting commercial students
 1. Move the commercial deployment from GitHub Pages to a host whose terms allow commercial business use (for example Firebase Hosting or another suitable provider); retain GitHub as source control.
