@@ -7,13 +7,13 @@
 <main class="wrap"><div class="eyebrow">PERSONAL INTERACTIVE AI MUSIC COACH</div><h1>Your teacher is ready. 🎵</h1><p>Ask your AI music teacher by text or voice message. The teacher replies aloud and continues your lesson.</p>
 <div class="layout"><section class="panel"><div class="teacherbox" id="visual"><span class="livepill" id="livePill">TEACHER READY</span><div class="avatar" id="avatar"><div class="hair"></div><div class="face"></div><div class="eyes">●　●</div><div class="nose"></div><div class="mouth"></div><div class="shirt"></div></div></div>
 <div class="selects"><button id="male" class="active">👨 Male Teacher</button><button id="female">👩 Female Teacher</button></div><div class="status" id="status">AI teacher ready.</div></section>
-<section class="panel"><div class="eyebrow">LESSON & PRACTICE</div><h2>Choose what to learn</h2><div class="subjectrow"><select id="subject"><option value="singing">🎤 Singing & Vocal training</option><option value="guitar">🎸 Guitar</option><option value="keyboard">🎹 Piano & Keyboard</option><option value="drums">🥁 Drums & Rhythm</option><option value="theory">🎼 Music Theory</option></select><button class="btn primary" id="begin">Start guided lesson</button></div><div class="bubble" id="lessonText">Choose a subject and press Start guided lesson. Your AI teacher will teach in short steps, ask you questions, and encourage practice.</div><div class="controls"><button class="btn" id="readLesson">🔊 Read lesson aloud</button><button class="btn" id="quiz">❓ Ask me a practice question</button></div><div class="eyebrow" style="margin-top:20px">TEXT CHAT WITH TEACHER</div><div class="chat" id="chat"><div class="msg">Teacher: Ask anything about your selected subject. Your AI teacher is ready for questions.</div></div><div class="controls"><select id="voiceLang" aria-label="Conversation language"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option></select><button class="btn primary" type="button" id="voiceMessage">🎙️ Start voice conversation</button></div><form class="chatinput" id="chatForm"><input id="question" placeholder="Type a question (optional)…" maxlength="1200"><button class="btn">Send</button></form><div class="status" id="chatStatus"></div></section></div>
+<section class="panel"><div class="eyebrow">LESSON & PRACTICE</div><h2>Choose what to learn</h2><div class="subjectrow"><select id="subject"><option value="singing">🎤 Singing & Vocal training</option><option value="guitar">🎸 Guitar</option><option value="keyboard">🎹 Piano & Keyboard</option><option value="drums">🥁 Drums & Rhythm</option><option value="theory">🎼 Music Theory</option></select><button class="btn primary" id="begin">Start guided lesson</button></div><div class="bubble" id="lessonText">Choose a subject and press Start guided lesson. Your AI teacher will teach in short steps, ask you questions, and encourage practice.</div><div class="controls"><button class="btn" id="readLesson">🔊 Read lesson aloud</button><button class="btn" id="quiz">❓ Ask me a practice question</button></div><div class="eyebrow" style="margin-top:20px">TEXT CHAT WITH TEACHER</div><div class="chat" id="chat"><div class="msg">Teacher: Ask anything about your selected subject. Your AI teacher is ready for questions.</div></div><div class="controls"><select id="voiceLang" aria-label="Conversation language"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option></select><button class="btn primary" type="button" id="voiceMessage">🎙️ Start live voice conversation</button></div><form class="chatinput" id="chatForm"><input id="question" placeholder="Type a question (optional)…" maxlength="1200"><button class="btn">Send</button></form><div class="status" id="chatStatus"></div></section></div>
 <section class="config panel"><details id="setup"><summary>⚙️ Connect AI teacher (Firebase configuration)</summary><p class="small">Paste the web app config from Firebase Console → Project settings → Your apps → Web app config. These public web config values identify your Firebase app; they are not service-account secrets. AI access should be protected with Firebase App Check and usage limits.</p><input id="apiKey" placeholder="apiKey"><input id="authDomain" placeholder="authDomain (optional)"><input id="projectId" placeholder="projectId"><input id="appId" placeholder="appId"><input id="storageBucket" placeholder="storageBucket (optional)"><input id="messagingSenderId" placeholder="messagingSenderId (optional)"><div class="controls"><button class="btn primary" id="saveConfig" type="button">Save configuration on this device</button><button class="btn" id="clearConfig" type="button">Clear saved config</button></div><div class="small">Configuration is saved only in this browser's local storage. The website still needs App Check and Firebase AI Logic enabled for the project.</details></section></main>
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
-import {initializeAppCheck,ReCaptchaEnterpriseProvider} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app-check.js";
-import {getAI,GoogleAIBackend,getGenerativeModel} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-ai.js";
-const $=id=>document.getElementById(id);const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:e0fdbe2108743381439656",measurementId:"G-VMJDT9D9HS"};let gender='male',app=null,appCheck=null,ai=null,chatModel=null,chatSession=null,lastLesson='',speechRec=null,voiceMode=false,voiceProcessing=false,SpeechRecognitionCtor=null;
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+import {initializeAppCheck,ReCaptchaEnterpriseProvider} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app-check.js";
+import {getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality,startAudioConversation} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-ai.js";
+const $=id=>document.getElementById(id);const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:e0fdbe2108743381439656",measurementId:"G-VMJDT9D9HS"};let gender='male',app=null,appCheck=null,ai=null,chatModel=null,chatSession=null,lastLesson='',speechRec=null,voiceMode=false,voiceProcessing=false,SpeechRecognitionCtor=null,liveSession=null,liveController=null;
 const APP_CHECK_SITE_KEY='6Ld7ozguAAAAAMkIK3UdjQxmyvGKNib1UYnENIVa';
 const lessons={
 singing:"Lesson 1: Healthy breathing and steady tone. Sit or stand comfortably. Relax your jaw and shoulders. Inhale gently for 4 counts; release a soft S for 6 counts. Repeat three times, then hum one comfortable pitch. I will ask: why should we avoid pushing the voice?",
@@ -39,30 +39,44 @@ $('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];$('lessonTex
 $('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
 $('quiz').onclick=()=>{const q={singing:'Why do we relax our shoulders before singing?',guitar:'What are the guitar strings from thickest to thinnest?',keyboard:'Which white key is immediately to the left of two black keys?',drums:'What is the steady pulse in music called?',theory:'Which note follows G in the repeating musical note names?'}[$('subject').value];$('lessonText').textContent=q;read(q)};
 async function sendQuestion(question,autoVoice=false){question=question.trim();if(!question)return;addMsg('You',question,'user');if(!chatSession){$('chatStatus').textContent='Save Firebase web config first.';voiceProcessing=false;return;}try{$('chatStatus').textContent='Teacher is thinking…';const r=await chatSession.sendMessage(question);const answer=r.response.text();addMsg('Teacher',answer);$('chatStatus').textContent=voiceMode?'Teacher speaking…':'AI reply received.';read(answer,()=>{voiceProcessing=false;if(voiceMode){ $('chatStatus').textContent='Listening… speak when ready.';startListening();}})}catch(err){$('chatStatus').textContent='AI error: '+err.message;voiceProcessing=false;if(voiceMode)startListening()}}$('chatForm').onsubmit=e=>{e.preventDefault();const q=$('question').value.trim();$('question').value='';sendQuestion(q,false)};
-function startListening(){if(!voiceMode||voiceProcessing)return;SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SpeechRecognitionCtor){voiceMode=false;$('voiceMessage').textContent='🎙️ Start voice conversation';$('chatStatus').textContent='Voice conversation is not supported in this browser. Try Chrome.';return;}try{speechRec=new SpeechRecognitionCtor();speechRec.lang=$('voiceLang').value;speechRec.interimResults=false;speechRec.continuous=false;speechRec.maxAlternatives=1;speechRec.onstart=()=>{$('chatStatus').textContent='Listening… speak naturally.'};speechRec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';if(spoken){voiceProcessing=true;sendQuestion(spoken,true)}};speechRec.onerror=e=>{if(voiceMode&&e.error!=='no-speech')$('chatStatus').textContent='Microphone: '+e.error};speechRec.onend=()=>{speechRec=null;if(voiceMode&&!voiceProcessing)setTimeout(()=>startListening(),350)};speechRec.start()}catch(e){speechRec=null;if(voiceMode)setTimeout(()=>startListening(),800)}}async function beginVoiceConversation(){
- if(!chatSession){$('chatStatus').textContent='AI teacher is not connected. Please check the Firebase AI setup.';return;}
- voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop conversation';$('chatStatus').textContent='Checking microphone access…';
- let permissionStream=null;
+function startListening(){if(!voiceMode||voiceProcessing)return;SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SpeechRecognitionCtor){voiceMode=false;$('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation is not supported in this browser. Try Chrome.';return;}try{speechRec=new SpeechRecognitionCtor();speechRec.lang=$('voiceLang').value;speechRec.interimResults=false;speechRec.continuous=false;speechRec.maxAlternatives=1;speechRec.onstart=()=>{$('chatStatus').textContent='Listening… speak naturally.'};speechRec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';if(spoken){voiceProcessing=true;sendQuestion(spoken,true)}};speechRec.onerror=e=>{if(voiceMode&&e.error!=='no-speech')$('chatStatus').textContent='Microphone: '+e.error};speechRec.onend=()=>{speechRec=null;if(voiceMode&&!voiceProcessing)setTimeout(()=>startListening(),350)};speechRec.start()}catch(e){speechRec=null;if(voiceMode)setTimeout(()=>startListening(),800)}}function createLiveTeacherModel(){
+ return getLiveGenerativeModel(ai,{
+  model:'gemini-3.1-flash-live-preview',
+  systemInstruction:teacherPrompt()+' Speak naturally and conversationally. Teach interactively by voice, one small idea at a time. Listen to the student, respond to what they actually say, ask short follow-up questions, and adapt to English, Hindi or Marathi. Do not ask the student to type or press Send. For singing, use gentle and safe vocal guidance.',
+  generationConfig:{
+   responseModalities:[ResponseModality.AUDIO],
+   speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:gender==='female'?'Aoede':'Puck'}}},
+   inputAudioTranscription:{},
+   outputAudioTranscription:{}
+  }
+ });
+}
+async function beginVoiceConversation(){
+ if(!ai){$('chatStatus').textContent='AI teacher is not connected. Check Firebase AI and App Check setup.';return;}
+ voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop live conversation';$('chatStatus').textContent='Connecting live AI teacher…';
  try{
-  if(navigator.mediaDevices?.getUserMedia){permissionStream=await navigator.mediaDevices.getUserMedia({audio:true});permissionStream.getTracks().forEach(track=>track.stop());}
+  liveSession=await createLiveTeacherModel().connect();
+  liveController=await startAudioConversation(liveSession);
+  if(!voiceMode){await liveController.stop();await liveSession.close();liveController=null;liveSession=null;return;}
+  $('chatStatus').textContent='Live voice connected. Your teacher is speaking — talk naturally and interrupt whenever you like.';
+  await liveSession.send('Start the lesson now. Greet the student warmly as their '+$('subject').selectedOptions[0].text+' teacher. Briefly introduce yourself and ask one simple opening question. Speak aloud.');
+  voiceProcessing=false;
  }catch(err){
-  voiceMode=false;voiceProcessing=false;$('voiceMessage').textContent='🎙️ Start voice conversation';
-  $('chatStatus').textContent='Microphone permission is needed. Allow microphone access in Chrome, then try again.';return;
- }
- if(!voiceMode){voiceProcessing=false;return;}
- try{
-  $('chatStatus').textContent='Your teacher is getting ready to speak…';
-  const r=await chatSession.sendMessage('Begin our hands-free spoken music lesson. Greet me warmly, introduce yourself as my '+$('subject').selectedOptions[0].text+' teacher, explain that I can speak naturally without typing or pressing Send, then ask me one simple opening question. Keep it brief.');
-  const answer=r.response.text();
-  if(!answer)throw new Error('The AI teacher returned an empty reply.');
-  addMsg('Teacher',answer);
-  $('chatStatus').textContent='Teacher speaking…';
-  read(answer,()=>{voiceProcessing=false;if(voiceMode){$('chatStatus').textContent='Listening… speak naturally.';startListening();}});
- }catch(err){
-  voiceProcessing=false;$('chatStatus').textContent='Could not start the voice lesson: '+(err.message||err);
-  if(voiceMode)startListening();
+  try{await liveController?.stop()}catch{}
+  try{await liveSession?.close()}catch{}
+  liveController=null;liveSession=null;voiceProcessing=false;
+  if(voiceMode){
+   $('chatStatus').textContent='Live voice could not connect ('+(err.message||err)+'). Trying hands-free voice mode…';
+   startListening();
+  }
  }
 }
-$('voiceMessage').onclick=()=>{if(voiceMode){voiceMode=false;voiceProcessing=false;try{speechRec?.stop()}catch{}window.speechSynthesis?.cancel();$('voiceMessage').textContent='🎙️ Start voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;}beginVoiceConversation()};
+$('voiceMessage').onclick=async()=>{if(voiceMode){
+ voiceMode=false;voiceProcessing=false;try{speechRec?.stop()}catch{}
+ try{await liveController?.stop()}catch{}
+ try{await liveSession?.close()}catch{}
+ liveController=null;liveSession=null;window.speechSynthesis?.cancel();
+ $('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;
+ }beginVoiceConversation()};
 window.addEventListener('beforeunload',()=>{try{speechRec?.stop()}catch{}});
 </script></body></html>
