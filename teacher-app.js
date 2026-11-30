@@ -78,7 +78,7 @@ async function read(text,onDone){
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:selectedLang}
    }
   });
-  const result=await ttsModel.generateContent([{type:'text',text:spoken,speechMetadata:{style:gender==='female'?'Warm, clear, friendly female music teacher. Natural Indian pronunciation.':'Warm, clear, friendly male music teacher. Natural Indian pronunciation.'}}]);
+  const result=await ttsModel.generateContent([{text:spoken,speechMetadata:{style:gender==='female'?'Warm, clear, friendly female music teacher. Natural Indian pronunciation.':'Warm, clear, friendly male music teacher. Natural Indian pronunciation.'}}]);
   const parts=result.response.inlineDataParts();
   const audioPart=parts?.find(part=>String(part.mimeType||'').startsWith('audio/'));
   if(!audioPart?.inlineData?.data)throw new Error('Gemini returned no audio data. Check Firebase AI Logic model access and App Check.');
