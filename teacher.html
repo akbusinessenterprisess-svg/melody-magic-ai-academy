@@ -16,7 +16,7 @@
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/","@interviewflowai/talking-avatar":"https://cdn.jsdelivr.net/npm/@interviewflowai/talking-avatar@0.3.0/dist/index.js"}}
 </script>
 <script type="module">
-import {TalkingAvatar,AVATARS} from "@interviewflowai/talking-avatar";
+let TalkingAvatar=null,AVATARS=null;
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
 import {initializeAppCheck,ReCaptchaEnterpriseProvider} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app-check.js";
 import {getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-ai.js";
@@ -43,6 +43,7 @@ engineering:"Lesson 1: Follow the signal path from microphone to preamp, interfa
 };
 async function load3DTeacher(){
  const container=$('avatar3d'); if(!container)return;
+ try{if(!TalkingAvatar){const avatarModule=await import('@interviewflowai/talking-avatar');TalkingAvatar=avatarModule.TalkingAvatar;AVATARS=avatarModule.AVATARS;}}catch(importError){container.innerHTML='<div style="padding:16px;color:#f5c542;text-align:center">3D avatar unavailable. Voice teacher can still work.</div>';status('3D avatar unavailable; voice teacher remains available.');return;}
  try{
   if(avatar3d){avatar3d.dispose();avatar3d=null;}
   container.innerHTML='';
@@ -59,9 +60,9 @@ function read(text,onDone){if(!('speechSynthesis'in window)){onDone?.();return;}
 function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
 function getConfig(){try{return JSON.parse(localStorage.getItem('mmacademy-firebase-config')||'{}')}catch{return {}}}
 function saveConfig(){const conf={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim(),storageBucket:$('storageBucket').value.trim(),messagingSenderId:$('messagingSenderId').value.trim()};if(!conf.apiKey||!conf.projectId||!conf.appId){status('Please enter apiKey, projectId and appId.');return false;}localStorage.setItem('mmacademy-firebase-config',JSON.stringify(conf));if(setupAI(conf)){status('Firebase config saved. AI teacher initialized.');return true;}return false}
-function setupAI(conf){try{if(!app)app=initializeApp(conf);if(!appCheck)appCheck=initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),isTokenAutoRefreshEnabled:true});ai=getAI(app,{backend:new GoogleAIBackend()});refreshChatSession();return true;}catch(e){app=null;appCheck=null;ai=null;chatModel=null;chatSession=null;status('AI/App Check setup error: '+(e.message||e));return false;}}
+function setupAI(conf){try{if(!app)app=initializeApp(conf);if(!appCheck){try{appCheck=initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),isTokenAutoRefreshEnabled:true});}catch(checkError){console.error('App Check initialization failed:',checkError);throw new Error('App Check could not initialize: '+(checkError.message||checkError));}}ai=getAI(app,{backend:new GoogleAIBackend()});refreshChatSession();return true;}catch(e){ai=null;chatModel=null;chatSession=null;window.__mmAiInitError=e;status('AI connection setup failed: '+(e.message||e));return false;}}
 function refreshChatSession(){if(!ai)return;chatModel=getGenerativeModel(ai,{model:'gemini-3.8-flash',systemInstruction:teacherPrompt(),generationConfig:{maxOutputTokens:450,temperature:0.7}});chatSession=chatModel.startChat();}
-const saved=getConfig();const conf=saved.apiKey?saved:DEFAULT_FIREBASE_CONFIG;for(const k of Object.keys(conf))if($(k))$(k).value=conf[k]||'';setupAI(conf);load3DTeacher();status('AI teacher initialized. Choose a subject and start a guided lesson.');
+const saved=getConfig();const conf=saved.apiKey?saved:DEFAULT_FIREBASE_CONFIG;for(const k of Object.keys(conf))if($(k))$(k).value=conf[k]||'';const aiReady=setupAI(conf);load3DTeacher();if(aiReady)status('Firebase AI connection initialized. Choose a lesson or start voice conversation.');
 $('saveConfig').onclick=saveConfig;$('clearConfig').onclick=()=>{localStorage.removeItem('mmacademy-firebase-config');location.reload()};
 $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher language set to '+$('voiceLang').selectedOptions[0].text+'. Start a new conversation for the change to apply.';});
 $('subject').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher switched to '+$('subject').selectedOptions[0].text+'. Ask your next question.';});
@@ -102,7 +103,7 @@ function resampleTo16k(input,inputRate){
  return out;
 }
 function playLivePcm(bytes){
- if(!liveAudioContext||!liveOutput||!avatar3d)return;
+ if(!liveAudioContext||!liveOutput)return;
  const samples=pcm16ToFloat32(bytes);if(!samples.length)return;
  const buffer=liveAudioContext.createBuffer(1,samples.length,24000);buffer.copyToChannel(samples,0);
  const source=liveAudioContext.createBufferSource();source.buffer=buffer;source.connect(liveOutput);
@@ -114,7 +115,7 @@ async function receiveLiveAudio(session){
   for await(const message of session.receive()){
    if(!voiceMode)break;
    if(message.type==='serverContent'){
-    if(message.interrupted){liveNextPlayTime=liveAudioContext?.currentTime||0;avatar3d?.setStatus('listening');continue}
+    if(message.interrupted){liveNextPlayTime=liveAudioContext?.currentTime||0;avatar3d?.setStatus?.('listening');continue}
     const parts=message.modelTurn?.parts||[];
     for(const part of parts)if(part.inlineData?.data&&String(part.inlineData.mimeType||'').startsWith('audio/pcm')){
      const raw=atob(part.inlineData.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
@@ -129,7 +130,7 @@ async function startLiveMicrophone(session){
  liveAudioContext=new (window.AudioContext||window.webkitAudioContext)();
  await liveAudioContext.resume();
  liveOutput=liveAudioContext.createMediaStreamDestination();
- await avatar3d?.attachStream(liveOutput.stream);
+ if(avatar3d?.attachStream)await avatar3d.attachStream(liveOutput.stream).catch(e=>console.warn('Avatar audio sync unavailable:',e));
  liveMicStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
  liveMicSource=liveAudioContext.createMediaStreamSource(liveMicStream);
  liveProcessor=liveAudioContext.createScriptProcessor(4096,1,1);
@@ -137,7 +138,7 @@ async function startLiveMicrophone(session){
  liveProcessor.onaudioprocess=e=>{
   if(!voiceMode||!liveSession)return;
   const channel=e.inputBuffer.getChannelData(0),resampled=resampleTo16k(channel,e.inputBuffer.sampleRate);
-  if(resampled.length)session.sendAudioRealtime({data:floatToPcm16(resampled),mimeType:'audio/pcm'});
+  if(resampled.length)session.sendAudioRealtime({data:floatToPcm16(resampled),mimeType:'audio/pcm'}).catch(e=>{if(voiceMode)$('chatStatus').textContent='Microphone audio send failed: '+(e.message||e)});
  };
  liveMicSource.connect(liveProcessor);liveProcessor.connect(liveMuteNode);liveMuteNode.connect(liveAudioContext.destination);
 }
@@ -152,7 +153,7 @@ async function cleanupLiveAudio(){
 }
 async function beginVoiceConversation(){
  if(!ai){$('chatStatus').textContent='AI teacher is not connected. Check Firebase AI and App Check setup.';return;}
- if(!avatar3d){$('chatStatus').textContent='3D teacher is still loading. Please wait a moment.';return;}
+ 
  voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop live conversation';$('chatStatus').textContent='Connecting live AI teacher…';
  try{
   liveSession=await createLiveTeacherModel().connect();
