@@ -43,6 +43,7 @@ async function load3DTeacher(){
  try{if(!TalkingAvatar){const avatarModule=await import('@interviewflowai/talking-avatar');TalkingAvatar=avatarModule.TalkingAvatar;AVATARS=avatarModule.AVATARS;}}catch(importError){container.innerHTML='<div style="padding:16px;color:#f5c542;text-align:center">3D avatar unavailable. Voice teacher can still work.</div>';status('3D avatar unavailable; voice teacher remains available.');return;}
  try{
   if(avatar3d){avatar3d.dispose();avatar3d=null;}
+  ttsStreamAttached=false;
   container.innerHTML='';
   status('Loading '+(gender==='female'?'female':'male')+' 3D teacher…');
   avatar3d=new TalkingAvatar({container,avatarUrl:gender==='female'?AVATARS.female:AVATARS.male,onError:e=>status('Avatar load error: '+(e.message||e))});
@@ -85,10 +86,11 @@ async function read(text,onDone){
   const audioBuffer=await ttsAudioContext.decodeAudioData(wavBytes.buffer.slice(0));
   try{ttsCurrentSource?.stop()}catch{}
   const source=ttsAudioContext.createBufferSource();source.buffer=audioBuffer;ttsCurrentSource=source;
+  let routedToAvatar=false;
   if(avatar3d?.attachStream&&ttsMediaDestination){
-   if(!ttsStreamAttached){await avatar3d.attachStream(ttsMediaDestination.stream);ttsStreamAttached=true;}
-   source.connect(ttsMediaDestination);
-  }else{source.connect(ttsAudioContext.destination);}
+   try{if(!ttsStreamAttached){await avatar3d.attachStream(ttsMediaDestination.stream);ttsStreamAttached=true;}routedToAvatar=true;}catch(avatarAudioError){console.warn('Avatar lip-sync stream unavailable; playing audio directly:',avatarAudioError);ttsStreamAttached=false;}
+  }
+  source.connect(routedToAvatar?ttsMediaDestination:ttsAudioContext.destination);
   source.onended=()=>{$('visual')?.classList.remove('talking');if(ttsCurrentSource===source)ttsCurrentSource=null;onDone?.()};
   $('visual')?.classList.add('talking');$('chatStatus').textContent='Teacher speaking in '+($('voiceLang').selectedOptions[0]?.text||selectedLang)+'…';
   source.start();
