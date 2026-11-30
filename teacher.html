@@ -31,9 +31,24 @@
 <script type="module">
 window.__mmTeacherModuleStarted=true;
 let TalkingAvatar=null,AVATARS=null;
-import {initializeApp} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
-import {initializeAppCheck,ReCaptchaEnterpriseProvider} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app-check.js";
-import {getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-ai.js";
+let initializeApp,initializeAppCheck,ReCaptchaEnterpriseProvider,getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality;
+let firebaseModulesReady=false;
+try{
+ const [appModule,checkModule,aiModule]=await Promise.all([
+  import("https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js"),
+  import("https://www.gstatic.com/firebasejs/12.10.0/firebase-app-check.js"),
+  import("https://www.gstatic.com/firebasejs/12.10.0/firebase-ai.js")
+ ]);
+ ({initializeApp}=appModule);
+ ({initializeAppCheck,ReCaptchaEnterpriseProvider}=checkModule);
+ ({getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality}=aiModule);
+ firebaseModulesReady=true;
+}catch(error){
+ const message='FIREBASE MODULE LOAD FAILED: '+(error?.message||String(error));
+ for(const id of ['chatStatus','status']){const el=document.getElementById(id);if(el)el.textContent=message;}
+ console.error(message,error);
+}
+if(firebaseModulesReady){
 const $=id=>document.getElementById(id);const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:e0fdbe2108743381439656",measurementId:"G-VMJDT9D9HS"};let gender='male',app=null,appCheck=null,ai=null,chatModel=null,chatSession=null,lastLesson='',speechRec=null,voiceMode=false,voiceProcessing=false,SpeechRecognitionCtor=null,liveSession=null,liveController=null,avatar3d=null,liveAudioContext=null,liveMicStream=null,liveMicSource=null,liveProcessor=null,liveMuteNode=null,liveOutput=null,liveReceiveTask=null,liveNextPlayTime=0;
 const APP_CHECK_SITE_KEY='6Ld7ozguAAAAAMkIK3UdjQxmyvGKNib1UYnENIVa';
 const lessons={
@@ -193,4 +208,5 @@ $('voiceMessage').onclick=async()=>{if(voiceMode){
  $('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;
  }beginVoiceConversation()};
 window.addEventListener('beforeunload',()=>{try{speechRec?.stop()}catch{}});
+}
 </script></body></html>
