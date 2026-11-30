@@ -91,7 +91,9 @@ function pcm16ToFloat32(bytes){
 function floatToPcm16(samples){
  const out=new ArrayBuffer(samples.length*2),view=new DataView(out);
  for(let i=0;i<samples.length;i++){const v=Math.max(-1,Math.min(1,samples[i]));view.setInt16(i*2,v<0?v*32768:v*32767,true)}
- return new Uint8Array(out);
+ const bytes=new Uint8Array(out);let binary='';
+ for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
+ return btoa(binary);
 }
 function resampleTo16k(input,inputRate){
  if(inputRate===16000)return input;
@@ -135,7 +137,7 @@ async function startLiveMicrophone(session){
  liveProcessor.onaudioprocess=e=>{
   if(!voiceMode||!liveSession)return;
   const channel=e.inputBuffer.getChannelData(0),resampled=resampleTo16k(channel,e.inputBuffer.sampleRate);
-  if(resampled.length)session.sendAudioRealtime({data:floatToPcm16(resampled),mimeType:'audio/pcm;rate=16000'});
+  if(resampled.length)session.sendAudioRealtime({data:floatToPcm16(resampled),mimeType:'audio/pcm'});
  };
  liveMicSource.connect(liveProcessor);liveProcessor.connect(liveMuteNode);liveMuteNode.connect(liveAudioContext.destination);
 }
@@ -158,7 +160,7 @@ async function beginVoiceConversation(){
   if(!voiceMode){await cleanupLiveAudio();await liveSession.close();liveSession=null;return;}
   liveReceiveTask=receiveLiveAudio(liveSession);
   $('chatStatus').textContent='Live voice connected. Talk naturally; the 3D teacher will speak and lip-sync.';
-  await liveSession.send('Start the lesson now. Greet the student warmly as their '+$('subject').selectedOptions[0].text+' teacher. Speak in '+$('voiceLang').selectedOptions[0].text+'. Briefly introduce yourself and ask one simple opening question.');
+  await liveSession.send('Start the lesson now. Greet the student warmly as their '+$('subject').selectedOptions[0].text+' teacher. Speak in '+$('voiceLang').selectedOptions[0].text+'. Briefly introduce yourself and ask one simple opening question.',true);
   voiceProcessing=false;
  }catch(err){
   voiceMode=false;voiceProcessing=false;
