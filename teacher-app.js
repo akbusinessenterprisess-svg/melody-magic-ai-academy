@@ -63,18 +63,31 @@ async function prepareTtsPlayback(){
   if(!ttsMediaDestination)ttsMediaDestination=ttsAudioContext.createMediaStreamDestination();
  }catch(e){console.warn('Audio output preparation failed',e)}
 }
+async function localizeSpeechText(text,languageName,languageCode){
+ if(languageCode==='en-US')return text;
+ const translator=getGenerativeModel(ai,{
+  model:'gemini-3.5-flash-lite',
+  systemInstruction:'You are a professional multilingual music teacher and translator. Translate the supplied teacher speech into '+languageName+' only. Preserve the meaning, music terminology, examples and friendly teaching tone. Do not add explanations, English text, labels or quotation marks. If the text is already fully in '+languageName+', return it unchanged.'
+ });
+ const result=await translator.generateContent('Convert this exact teacher speech into natural spoken '+languageName+'. Output only the translated speech:\\n'+text);
+ const translated=result.response.text().trim();
+ if(!translated)throw new Error('Could not prepare speech in '+languageName+'.');
+ return translated;
+}
 async function read(text,onDone){
- const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
+ const original=String(text||'').trim();if(!original){onDone?.();return;}
  if(!ai){$('chatStatus').textContent='AI speech is unavailable because the AI connection is not ready.';onDone?.();return;}
  try{
   await prepareTtsPlayback();
-  $('chatStatus').textContent='Generating teacher voice…';
   const selectedLang=$('voiceLang')?.value||'en-US';
+  const languageName=$('voiceLang')?.selectedOptions?.[0]?.text||selectedLang;
+  $('chatStatus').textContent=selectedLang==='en-US'?'Generating teacher voice…':'Preparing '+languageName+' speech…';
+  const spoken=await localizeSpeechText(original,languageName,selectedLang);
   const voiceName=gender==='female'?'Kore':'Puck';
   const ttsModel=getGenerativeModel(ai,{
    model:'gemini-3.8-flash-lite-tts',
    generationConfig:{
-    responseModalities:[ResponseModality.AUDIO],
+    responseModalities:[ResponseModalality.AUDIO],
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:selectedLang}
    }
   });
@@ -92,7 +105,7 @@ async function read(text,onDone){
   }
   source.connect(routedToAvatar?ttsMediaDestination:ttsAudioContext.destination);
   source.onended=()=>{$('visual')?.classList.remove('talking');if(ttsCurrentSource===source)ttsCurrentSource=null;onDone?.()};
-  $('visual')?.classList.add('talking');$('chatStatus').textContent='Teacher speaking in '+($('voiceLang').selectedOptions[0]?.text||selectedLang)+'…';
+  $('visual')?.classList.add('talking');$('chatStatus').textContent='Teacher speaking in '+languageName+'…';
   source.start();
  }catch(e){
   console.error('Gemini TTS failed:',e);
