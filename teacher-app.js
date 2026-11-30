@@ -54,7 +54,51 @@ async function load3DTeacher(){
 function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. Keep replies to 1-3 short spoken sentences.`}
 function status(msg){$('status').textContent=msg}
 function waitForVoices(synth,timeout=1200){return new Promise(resolve=>{const existing=synth.getVoices();if(existing.length)return resolve(existing);let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',changed);resolve(synth.getVoices()||[])};const changed=()=>finish();synth.addEventListener?.('voiceschanged',changed);setTimeout(finish,timeout);});}
-async function read(text,onDone){if(!('speechSynthesis'in window)||!window.SpeechSynthesisUtterance){$('chatStatus').textContent='Text reply ready. This browser has no speech playback support.';onDone?.();return;}const synth=window.speechSynthesis;synth.cancel();synth.resume();const lang=$('voiceLang')?.value||'en-US';const normalizeLocale=value=>String(value||'').replace(/_/g,'-').toLowerCase();const wanted=normalizeLocale(lang);const base=wanted.split('-')[0];const voices=await waitForVoices(synth,4000);const voice=voices.find(v=>normalizeLocale(v.lang)===wanted)||voices.find(v=>normalizeLocale(v.lang).startsWith(base+'-'))||voices.find(v=>normalizeLocale(v.lang)===base);if(base!=='en'&&!voice){$('chatStatus').textContent='No '+$('voiceLang').selectedOptions[0].text+' speech voice is installed on this phone. Install/enable that language in Android Speech Services, then reload. I will not speak this reply in English.';onDone?.();return;}const u=new SpeechSynthesisUtterance(text);u.lang=voice?.lang?String(voice.lang).replace(/_/g,'-'):lang;if(voice)u.voice=voice;u.rate=.92;u.pitch=gender==='female'?1.06:.9;u.onstart=()=>{$('visual').classList.add('talking');$('chatStatus').textContent='Teacher speaking…'};u.onend=()=>{$('visual').classList.remove('talking');onDone?.()};u.onerror=e=>{$('visual').classList.remove('talking');$('chatStatus').textContent='Speech playback failed ('+(e.error||'unknown')+'). Check Android speech output settings.';onDone?.()};try{synth.speak(u);if(synth.paused)synth.resume();}catch(e){$('chatStatus').textContent='Speech playback error: '+(e.message||e);onDone?.()}}
+let ttsAudioContext=null,ttsMediaDestination=null,ttsStreamAttached=false,ttsCurrentSource=null;
+async function prepareTtsPlayback(){
+ try{
+  if(!ttsAudioContext)ttsAudioContext=new (window.AudioContext||window.webkitAudioContext)();
+  if(ttsAudioContext.state==='suspended')await ttsAudioContext.resume();
+  if(!ttsMediaDestination)ttsMediaDestination=ttsAudioContext.createMediaStreamDestination();
+ }catch(e){console.warn('Audio output preparation failed',e)}
+}
+async function read(text,onDone){
+ const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
+ if(!ai){$('chatStatus').textContent='AI speech is unavailable because the AI connection is not ready.';onDone?.();return;}
+ try{
+  await prepareTtsPlayback();
+  $('chatStatus').textContent='Generating teacher voice…';
+  const selectedLang=$('voiceLang')?.value||'en-US';
+  const voiceName=gender==='female'?'Kore':'Puck';
+  const ttsModel=getGenerativeModel(ai,{
+   model:'gemini-3.8-flash-lite-tts',
+   generationConfig:{
+    responseModalities:[ResponseModality.AUDIO],
+    speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:selectedLang}
+   }
+  });
+  const result=await ttsModel.generateContent([{type:'text',text:spoken,speechMetadata:{style:gender==='female'?'Warm, clear, friendly female music teacher. Natural Indian pronunciation.':'Warm, clear, friendly male music teacher. Natural Indian pronunciation.'}}]);
+  const parts=result.response.inlineDataParts();
+  const audioPart=parts?.find(part=>String(part.mimeType||'').startsWith('audio/'));
+  if(!audioPart?.inlineData?.data)throw new Error('Gemini returned no audio data. Check Firebase AI Logic model access and App Check.');
+  const wavBytes=Uint8Array.from(atob(audioPart.inlineData.data),ch=>ch.charCodeAt(0));
+  const audioBuffer=await ttsAudioContext.decodeAudioData(wavBytes.buffer.slice(0));
+  try{ttsCurrentSource?.stop()}catch{}
+  const source=ttsAudioContext.createBufferSource();source.buffer=audioBuffer;ttsCurrentSource=source;
+  if(avatar3d?.attachStream&&ttsMediaDestination){
+   if(!ttsStreamAttached){await avatar3d.attachStream(ttsMediaDestination.stream);ttsStreamAttached=true;}
+   source.connect(ttsMediaDestination);
+  }else{source.connect(ttsAudioContext.destination);}
+  source.onended=()=>{$('visual')?.classList.remove('talking');if(ttsCurrentSource===source)ttsCurrentSource=null;onDone?.()};
+  $('visual')?.classList.add('talking');$('chatStatus').textContent='Teacher speaking in '+($('voiceLang').selectedOptions[0]?.text||selectedLang)+'…';
+  source.start();
+ }catch(e){
+  console.error('Gemini TTS failed:',e);
+  $('visual')?.classList.remove('talking');
+  $('chatStatus').textContent='AI voice error: '+(e?.message||String(e))+'. Your text reply is still available.';
+  onDone?.();
+ }
+}
 function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
 function getConfig(){try{return JSON.parse(localStorage.getItem('mmacademy-firebase-config')||'{}')}catch{return {}}}
 function saveConfig(){const conf={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim(),storageBucket:$('storageBucket').value.trim(),messagingSenderId:$('messagingSenderId').value.trim()};if(!conf.apiKey||!conf.projectId||!conf.appId){status('Please enter apiKey, projectId and appId.');return false;}localStorage.setItem('mmacademy-firebase-config',JSON.stringify(conf));if(setupAI(conf)){status('Firebase config saved. AI teacher initialized.');return true;}return false}
