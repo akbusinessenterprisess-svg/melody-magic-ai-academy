@@ -15,7 +15,21 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/","@interviewflowai/talking-avatar":"https://cdn.jsdelivr.net/npm/@interviewflowai/talking-avatar@0.3.0/dist/index.js"}}
 </script>
+<script>
+(function(){
+ const show=function(message){
+  const box=document.getElementById('chatStatus');
+  const status=document.getElementById('status');
+  if(box)box.textContent='PAGE ERROR: '+message;
+  if(status)status.textContent='PAGE ERROR: '+message;
+ };
+ window.addEventListener('error',function(e){show((e.message||'JavaScript error')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''));});
+ window.addEventListener('unhandledrejection',function(e){const r=e.reason;show(r&&(r.message||String(r))||'Unhandled promise rejection');});
+ setTimeout(function(){if(!window.__mmTeacherModuleStarted)show('The teacher script did not start. A browser module/import failed to load. Please send a screenshot of this message.');},8000);
+})();
+</script>
 <script type="module">
+window.__mmTeacherModuleStarted=true;
 let TalkingAvatar=null,AVATARS=null;
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
 import {initializeAppCheck,ReCaptchaEnterpriseProvider} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app-check.js";
