@@ -39,6 +39,30 @@ $('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];$('lessonTex
 $('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
 $('quiz').onclick=()=>{const q={singing:'Why do we relax our shoulders before singing?',guitar:'What are the guitar strings from thickest to thinnest?',keyboard:'Which white key is immediately to the left of two black keys?',drums:'What is the steady pulse in music called?',theory:'Which note follows G in the repeating musical note names?'}[$('subject').value];$('lessonText').textContent=q;read(q)};
 async function sendQuestion(question,autoVoice=false){question=question.trim();if(!question)return;addMsg('You',question,'user');if(!chatSession){$('chatStatus').textContent='Save Firebase web config first.';voiceProcessing=false;return;}try{$('chatStatus').textContent='Teacher is thinking…';const r=await chatSession.sendMessage(question);const answer=r.response.text();addMsg('Teacher',answer);$('chatStatus').textContent=voiceMode?'Teacher speaking…':'AI reply received.';read(answer,()=>{voiceProcessing=false;if(voiceMode){ $('chatStatus').textContent='Listening… speak when ready.';startListening();}})}catch(err){$('chatStatus').textContent='AI error: '+err.message;voiceProcessing=false;if(voiceMode)startListening()}}$('chatForm').onsubmit=e=>{e.preventDefault();const q=$('question').value.trim();$('question').value='';sendQuestion(q,false)};
-function startListening(){if(!voiceMode||voiceProcessing)return;SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SpeechRecognitionCtor){voiceMode=false;$('voiceMessage').textContent='🎙️ Start voice conversation';$('chatStatus').textContent='Voice conversation is not supported in this browser. Try Chrome.';return;}try{speechRec=new SpeechRecognitionCtor();speechRec.lang=$('voiceLang').value;speechRec.interimResults=false;speechRec.continuous=false;speechRec.maxAlternatives=1;speechRec.onstart=()=>{$('chatStatus').textContent='Listening… speak naturally.'};speechRec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';if(spoken){voiceProcessing=true;sendQuestion(spoken,true)}};speechRec.onerror=e=>{if(voiceMode&&e.error!=='no-speech')$('chatStatus').textContent='Microphone: '+e.error};speechRec.onend=()=>{speechRec=null;if(voiceMode&&!voiceProcessing)setTimeout(()=>startListening(),350)};speechRec.start()}catch(e){speechRec=null;if(voiceMode)setTimeout(()=>startListening(),800)}}$('voiceMessage').onclick=()=>{if(voiceMode){voiceMode=false;voiceProcessing=false;try{speechRec?.stop()}catch{}window.speechSynthesis?.cancel();$('voiceMessage').textContent='🎙️ Start voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;}voiceMode=true;$('voiceMessage').textContent='⏹️ Stop conversation';$('chatStatus').textContent='Starting hands-free voice conversation…';startListening()};
+function startListening(){if(!voiceMode||voiceProcessing)return;SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SpeechRecognitionCtor){voiceMode=false;$('voiceMessage').textContent='🎙️ Start voice conversation';$('chatStatus').textContent='Voice conversation is not supported in this browser. Try Chrome.';return;}try{speechRec=new SpeechRecognitionCtor();speechRec.lang=$('voiceLang').value;speechRec.interimResults=false;speechRec.continuous=false;speechRec.maxAlternatives=1;speechRec.onstart=()=>{$('chatStatus').textContent='Listening… speak naturally.'};speechRec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';if(spoken){voiceProcessing=true;sendQuestion(spoken,true)}};speechRec.onerror=e=>{if(voiceMode&&e.error!=='no-speech')$('chatStatus').textContent='Microphone: '+e.error};speechRec.onend=()=>{speechRec=null;if(voiceMode&&!voiceProcessing)setTimeout(()=>startListening(),350)};speechRec.start()}catch(e){speechRec=null;if(voiceMode)setTimeout(()=>startListening(),800)}}async function beginVoiceConversation(){
+ if(!chatSession){$('chatStatus').textContent='AI teacher is not connected. Please check the Firebase AI setup.';return;}
+ voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop conversation';$('chatStatus').textContent='Checking microphone access…';
+ let permissionStream=null;
+ try{
+  if(navigator.mediaDevices?.getUserMedia){permissionStream=await navigator.mediaDevices.getUserMedia({audio:true});permissionStream.getTracks().forEach(track=>track.stop());}
+ }catch(err){
+  voiceMode=false;voiceProcessing=false;$('voiceMessage').textContent='🎙️ Start voice conversation';
+  $('chatStatus').textContent='Microphone permission is needed. Allow microphone access in Chrome, then try again.';return;
+ }
+ if(!voiceMode){voiceProcessing=false;return;}
+ try{
+  $('chatStatus').textContent='Your teacher is getting ready to speak…';
+  const r=await chatSession.sendMessage('Begin our hands-free spoken music lesson. Greet me warmly, introduce yourself as my '+$('subject').selectedOptions[0].text+' teacher, explain that I can speak naturally without typing or pressing Send, then ask me one simple opening question. Keep it brief.');
+  const answer=r.response.text();
+  if(!answer)throw new Error('The AI teacher returned an empty reply.');
+  addMsg('Teacher',answer);
+  $('chatStatus').textContent='Teacher speaking…';
+  read(answer,()=>{voiceProcessing=false;if(voiceMode){$('chatStatus').textContent='Listening… speak naturally.';startListening();}});
+ }catch(err){
+  voiceProcessing=false;$('chatStatus').textContent='Could not start the voice lesson: '+(err.message||err);
+  if(voiceMode)startListening();
+ }
+}
+$('voiceMessage').onclick=()=>{if(voiceMode){voiceMode=false;voiceProcessing=false;try{speechRec?.stop()}catch{}window.speechSynthesis?.cancel();$('voiceMessage').textContent='🎙️ Start voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;}beginVoiceConversation()};
 window.addEventListener('beforeunload',()=>{try{speechRec?.stop()}catch{}});
 </script></body></html>
