@@ -39,13 +39,17 @@ songwriting:"Lesson 1: Start with one clear feeling or story. Write a one-line h
 production:"Lesson 1: A music project is built from tracks. Start by naming one track for each sound source, such as vocal, guitar or drums. Question: why do we separate sounds onto tracks?",
 engineering:"Lesson 1: Follow the signal path from microphone to preamp, interface and recording software. Set gain so peaks do not clip. Question: what does clipping sound like?"
 };
-function load3DTeacher(){
+async function load3DTeacher(){
  const container=$('avatar3d'); if(!container)return;
- container.innerHTML='';
  try{
-  avatar3d=new TalkingAvatar({container,avatarUrl:gender==='female'?AVATARS.female:AVATARS.male});
-  status((gender==='female'?'Female':'Male')+' 3D teacher loaded. AI lesson ready.');
- }catch(e){status('3D teacher could not load: '+(e.message||e));}
+  if(avatar3d){avatar3d.dispose();avatar3d=null;}
+  container.innerHTML='';
+  status('Loading '+(gender==='female'?'female':'male')+' 3D teacher…');
+  avatar3d=new TalkingAvatar({container,avatarUrl:gender==='female'?AVATARS.female:AVATARS.male,onError:e=>status('Avatar load error: '+(e.message||e))});
+  await avatar3d.ready;
+  avatar3d.setStatus('listening');
+  status((gender==='female'?'Female':'Male')+' 3D teacher ready. Choose a lesson or start voice conversation.');
+ }catch(e){avatar3d=null;container.innerHTML='<div style="padding:16px;color:#f5c542;text-align:center">Avatar could not load. Check internet and reload.</div>';status('3D teacher error: '+(e.message||e));}
 }
 function teacherPrompt(){return `You are a patient, warm, interactive ${gender==='female'?'female':'male'} music teacher at Melody Magic AI Academy. Teach beginner-to-intermediate students in simple English, optionally adapt to Hindi/Marathi if they speak it. Current subject: ${$('subject').value}. Teach one small concept at a time, then ask the student a simple question or request a short practice. Listen to their answer, correct gently, praise specifically, and adjust difficulty. For singing give safe, gentle voice guidance; no pushing or pain. For instruments describe practical steps. Do not claim to see/hear their performance unless the live audio input actually provides it. Keep spoken replies concise and friendly. Begin by greeting the student and starting a mini-lesson for the selected subject.`}
 function status(msg){$('status').textContent=msg}
