@@ -55,7 +55,7 @@ async function load3DTeacher(){
 function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. Keep replies to 1-3 short spoken sentences.`}
 function status(msg){$('status').textContent=msg}
 function waitForVoices(synth,timeout=1200){return new Promise(resolve=>{const existing=synth.getVoices();if(existing.length)return resolve(existing);let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',changed);resolve(synth.getVoices()||[])};const changed=()=>finish();synth.addEventListener?.('voiceschanged',changed);setTimeout(finish,timeout);});}
-let ttsAudioContext=null,ttsMediaDestination=null,ttsStreamAttached=false,ttsCurrentSource=null;
+let ttsAudioContext=null,ttsMediaDestination=null,ttsStreamAttached=false,ttsCurrentSource=null,ttsCooldownUntil=0;
 async function prepareTtsPlayback(){
  try{
   if(!ttsAudioContext)ttsAudioContext=new (window.AudioContext||window.webkitAudioContext)();
@@ -76,6 +76,7 @@ async function localizeSpeechText(text,languageName,languageCode){
 }
 async function read(text,onDone){
  const original=String(text||'').trim();if(!original){onDone?.();return;}
+ if(Date.now()<ttsCooldownUntil){const wait=Math.ceil((ttsCooldownUntil-Date.now())/1000);$('chatStatus').textContent='Voice limit reached. Please wait '+wait+' seconds before speaking again.';onDone?.();return;}
  if(!ai){$('chatStatus').textContent='AI speech is unavailable because the AI connection is not ready.';onDone?.();return;}
  try{
   await prepareTtsPlayback();
@@ -108,6 +109,7 @@ async function read(text,onDone){
   $('visual')?.classList.add('talking');$('chatStatus').textContent='Teacher speaking in '+languageName+'…';
   source.start();
  }catch(e){
+  const errorText=e?.message||String(e);if(errorText.includes('429')||/quota exceeded|requests per minute/i.test(errorText))ttsCooldownUntil=Date.now()+35000;
   console.error('Gemini TTS failed:',e);
   $('visual')?.classList.remove('talking');
   $('chatStatus').textContent='AI voice error: '+(e?.message||String(e))+'. Your text reply is still available.';
@@ -125,7 +127,7 @@ $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus
 $('subject').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher switched to '+$('subject').selectedOptions[0].text+'. Ask your next question.';});
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
-$('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];$('lessonText').textContent=lastLesson;addMsg('Teacher',lastLesson);read(lastLesson);if(!chatSession){$('chatStatus').textContent='AI is not connected. Check Firebase AI Logic setup.';return;}try{$('chatStatus').textContent='Preparing your guided lesson…';const r=await chatSession.sendMessage('Teach my first short lesson in '+$('subject').value+'. Use this outline: '+lastLesson+' Explain one step, then ask me one simple question.');const txt=r.response.text();if(txt){addMsg('Teacher',txt);read(txt);}$('chatStatus').textContent='Lesson started. Answer the teacher in the chat below.';}catch(e){$('chatStatus').textContent='Lesson request failed: '+(e.message||e);}};
+$('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];$('lessonText').textContent=lastLesson;addMsg('Teacher',lastLesson);if(!chatSession){$('chatStatus').textContent='AI is not connected. Check Firebase AI Logic setup.';return;}try{$('chatStatus').textContent='Preparing your guided lesson…';const r=await chatSession.sendMessage('Teach my first short lesson in '+$('subject').value+'. Use this outline: '+lastLesson+' Explain one step, then ask me one simple question.');const txt=r.response.text();if(txt){addMsg('Teacher',txt);read(txt);}$('chatStatus').textContent='Lesson started. Answer the teacher in the chat below.';}catch(e){$('chatStatus').textContent='Lesson request failed: '+(e.message||e);}};
 $('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
 $('quiz').onclick=()=>{const q={singing:'Why do we relax our shoulders before singing?',hindustani:'What is the first swara called?',carnatic:'Which swara comes after Ma?',guitar:'What are the guitar strings from thickest to thinnest?',bass:'What are the four standard bass strings?',keyboard:'Which white key is immediately to the left of two black keys?',harmonium:'Why should harmonium bellows move steadily?',drums:'What is the steady pulse in music called?',tabla:'Which tabla drum is usually played with the right hand?',violin:'Which is the highest open violin string?',flute:'Why is a steady air stream important?',theory:'Which note follows G in the repeating musical note names?',western:'How many different letter names are in the C major scale?',composition:'What is a musical motif?',songwriting:'What is the hook of a song?',production:'Why do we separate sounds onto tracks?',engineering:'What happens when an audio signal clips?'}[$('subject').value]||'What is one important beginner skill in this subject?';$('lessonText').textContent=q;read(q)};
 async function sendQuestion(question,autoVoice=false){
