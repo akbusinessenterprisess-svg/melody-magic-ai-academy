@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://melody-magic-ai-academy.github.io/sitemap.xml
