@@ -87,7 +87,7 @@ async function read(text,onDone){
   const ttsModel=getGenerativeModel(ai,{
    model:'gemini-3.8-flash-lite-tts',
    generationConfig:{
-    responseModalities:[ResponseModalality.AUDIO],
+    responseModalities:[ResponseModality.AUDIO],
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:selectedLang}
    }
   });
