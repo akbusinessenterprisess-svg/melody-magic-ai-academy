@@ -19,8 +19,8 @@
 import {TalkingAvatar,AVATARS} from "@interviewflowai/talking-avatar";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
 import {initializeAppCheck,ReCaptchaEnterpriseProvider} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app-check.js";
-import {getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality,startAudioConversation} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-ai.js";
-const $=id=>document.getElementById(id);const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:e0fdbe2108743381439656",measurementId:"G-VMJDT9D9HS"};let gender='male',app=null,appCheck=null,ai=null,chatModel=null,chatSession=null,lastLesson='',speechRec=null,voiceMode=false,voiceProcessing=false,SpeechRecognitionCtor=null,liveSession=null,liveController=null,avatar3d=null;
+import {getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality} from "https://www.gstatic.com/firebasejs/12.10.0/firebase-ai.js";
+const $=id=>document.getElementById(id);const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:e0fdbe2108743381439656",measurementId:"G-VMJDT9D9HS"};let gender='male',app=null,appCheck=null,ai=null,chatModel=null,chatSession=null,lastLesson='',speechRec=null,voiceMode=false,voiceProcessing=false,SpeechRecognitionCtor=null,liveSession=null,liveController=null,avatar3d=null,liveAudioContext=null,liveMicStream=null,liveMicSource=null,liveProcessor=null,liveMuteNode=null,liveOutput=null,liveReceiveTask=null,liveNextPlayTime=0;
 const APP_CHECK_SITE_KEY='6Ld7ozguAAAAAMkIK3UdjQxmyvGKNib1UYnENIVa';
 const lessons={
 singing:"Lesson 1: Healthy breathing and steady tone. Sit or stand comfortably. Relax your jaw and shoulders. Inhale gently for 4 counts; release a soft S for 6 counts. Repeat three times, then hum one comfortable pitch. I will ask: why should we avoid pushing the voice?",
@@ -83,30 +83,95 @@ function startListening(){if(!voiceMode||voiceProcessing)return;SpeechRecognitio
   }
  });
 }
+function pcm16ToFloat32(bytes){
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),out=new Float32Array(Math.floor(bytes.byteLength/2));
+ for(let i=0;i<out.length;i++)out[i]=view.getInt16(i*2,true)/32768;
+ return out;
+}
+function floatToPcm16(samples){
+ const out=new ArrayBuffer(samples.length*2),view=new DataView(out);
+ for(let i=0;i<samples.length;i++){const v=Math.max(-1,Math.min(1,samples[i]));view.setInt16(i*2,v<0?v*32768:v*32767,true)}
+ return new Uint8Array(out);
+}
+function resampleTo16k(input,inputRate){
+ if(inputRate===16000)return input;
+ const ratio=inputRate/16000,length=Math.floor(input.length/ratio),out=new Float32Array(length);
+ for(let i=0;i<length;i++){const pos=i*ratio,left=Math.floor(pos),right=Math.min(left+1,input.length-1),frac=pos-left;out[i]=input[left]*(1-frac)+input[right]*frac}
+ return out;
+}
+function playLivePcm(bytes){
+ if(!liveAudioContext||!liveOutput||!avatar3d)return;
+ const samples=pcm16ToFloat32(bytes);if(!samples.length)return;
+ const buffer=liveAudioContext.createBuffer(1,samples.length,24000);buffer.copyToChannel(samples,0);
+ const source=liveAudioContext.createBufferSource();source.buffer=buffer;source.connect(liveOutput);
+ const now=liveAudioContext.currentTime;liveNextPlayTime=Math.max(liveNextPlayTime,now+.04);
+ source.start(liveNextPlayTime);liveNextPlayTime+=buffer.duration;
+}
+async function receiveLiveAudio(session){
+ try{
+  for await(const message of session.receive()){
+   if(!voiceMode)break;
+   if(message.type==='serverContent'){
+    if(message.interrupted){liveNextPlayTime=liveAudioContext?.currentTime||0;avatar3d?.setStatus('listening');continue}
+    const parts=message.modelTurn?.parts||[];
+    for(const part of parts)if(part.inlineData?.data&&String(part.inlineData.mimeType||'').startsWith('audio/pcm')){
+     const raw=atob(part.inlineData.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+     playLivePcm(bytes);
+    }
+    if(message.turnComplete){$('chatStatus').textContent='Listening… speak naturally.';avatar3d?.setStatus('listening')}
+   }
+  }
+ }catch(e){if(voiceMode)$('chatStatus').textContent='Audio receive error: '+(e.message||e)}
+}
+async function startLiveMicrophone(session){
+ liveAudioContext=new (window.AudioContext||window.webkitAudioContext)();
+ await liveAudioContext.resume();
+ liveOutput=liveAudioContext.createMediaStreamDestination();
+ await avatar3d?.attachStream(liveOutput.stream);
+ liveMicStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+ liveMicSource=liveAudioContext.createMediaStreamSource(liveMicStream);
+ liveProcessor=liveAudioContext.createScriptProcessor(4096,1,1);
+ liveMuteNode=liveAudioContext.createGain();liveMuteNode.gain.value=0;
+ liveProcessor.onaudioprocess=e=>{
+  if(!voiceMode||!liveSession)return;
+  const channel=e.inputBuffer.getChannelData(0),resampled=resampleTo16k(channel,e.inputBuffer.sampleRate);
+  if(resampled.length)session.sendAudioRealtime({data:floatToPcm16(resampled),mimeType:'audio/pcm;rate=16000'});
+ };
+ liveMicSource.connect(liveProcessor);liveProcessor.connect(liveMuteNode);liveMuteNode.connect(liveAudioContext.destination);
+}
+async function cleanupLiveAudio(){
+ try{liveProcessor&&(liveProcessor.onaudioprocess=null,liveProcessor.disconnect())}catch{}
+ try{liveMicSource?.disconnect()}catch{}try{liveMuteNode?.disconnect()}catch{}
+ try{liveMicStream?.getTracks().forEach(t=>t.stop())}catch{}
+ try{liveOutput?.stream.getTracks().forEach(t=>t.stop())}catch{}
+ try{await liveAudioContext?.close()}catch{}
+ liveAudioContext=null;liveMicStream=null;liveMicSource=null;liveProcessor=null;liveMuteNode=null;liveOutput=null;liveNextPlayTime=0;
+ try{avatar3d?.detachStream()}catch{}
+}
 async function beginVoiceConversation(){
  if(!ai){$('chatStatus').textContent='AI teacher is not connected. Check Firebase AI and App Check setup.';return;}
+ if(!avatar3d){$('chatStatus').textContent='3D teacher is still loading. Please wait a moment.';return;}
  voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop live conversation';$('chatStatus').textContent='Connecting live AI teacher…';
  try{
   liveSession=await createLiveTeacherModel().connect();
-  liveController=await startAudioConversation(liveSession);
-  if(!voiceMode){await liveController.stop();await liveSession.close();liveController=null;liveSession=null;return;}
-  $('chatStatus').textContent='Live voice connected. Your teacher is speaking — talk naturally and interrupt whenever you like.';
-  await liveSession.send('Start the lesson now. Greet the student warmly as their '+$('subject').selectedOptions[0].text+' teacher. Briefly introduce yourself and ask one simple opening question. Speak aloud.');
+  await startLiveMicrophone(liveSession);
+  if(!voiceMode){await cleanupLiveAudio();await liveSession.close();liveSession=null;return;}
+  liveReceiveTask=receiveLiveAudio(liveSession);
+  $('chatStatus').textContent='Live voice connected. Talk naturally; the 3D teacher will speak and lip-sync.';
+  await liveSession.send('Start the lesson now. Greet the student warmly as their '+$('subject').selectedOptions[0].text+' teacher. Speak in '+$('voiceLang').selectedOptions[0].text+'. Briefly introduce yourself and ask one simple opening question.');
   voiceProcessing=false;
  }catch(err){
-  try{await liveController?.stop()}catch{}
-  try{await liveSession?.close()}catch{}
-  liveController=null;liveSession=null;voiceProcessing=false;
-  if(voiceMode){
-   $('chatStatus').textContent='Live voice could not connect ('+(err.message||err)+'). Trying hands-free voice mode…';
-   startListening();
-  }
+  voiceMode=false;voiceProcessing=false;
+  await cleanupLiveAudio();try{await liveSession?.close()}catch{}liveSession=null;liveController=null;
+  $('voiceMessage').textContent='🎙️ Start live voice conversation';
+  $('chatStatus').textContent='Live voice could not start: '+(err.message||err)+'. Check microphone permission and browser support.';
  }
 }
 $('voiceMessage').onclick=async()=>{if(voiceMode){
  voiceMode=false;voiceProcessing=false;try{speechRec?.stop()}catch{}
  try{await liveController?.stop()}catch{}
- try{await liveSession?.close()}catch{}
+ await cleanupLiveAudio();
+ await cleanupLiveAudio();try{await liveSession?.close()}catch{}
  liveController=null;liveSession=null;window.speechSynthesis?.cancel();
  $('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;
  }beginVoiceConversation()};
