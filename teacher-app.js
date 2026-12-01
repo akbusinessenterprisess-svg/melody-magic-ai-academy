@@ -74,31 +74,27 @@ async function localizeSpeechText(text,languageName,languageCode){
  if(!translated)throw new Error('Could not prepare speech in '+languageName+'.');
  return translated;
 }
+let nativeSpeechRun=0;
 async function read(text,onDone){
  const original=String(text||'').trim();if(!original){onDone?.();return;}
- // Prefer Android/browser native speech for reliable audible output; cloud TTS is bypassed for now.
  try{
   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw new Error('Browser speech synthesis is not available. Open this page in Chrome.');
-  window.speechSynthesis.cancel();
+  const run=++nativeSpeechRun;const synth=window.speechSynthesis;
+  synth.cancel();$('visual')?.classList.remove('talking');
+  $('chatStatus').textContent='Preparing single voice playback…';
+  // Android Chrome can retain a just-cancelled utterance; wait briefly before starting exactly one.
+  await new Promise(resolve=>setTimeout(resolve,180));if(run!==nativeSpeechRun)return;
   const lang=$('voiceLang')?.value||'en-US';
   const utterance=new SpeechSynthesisUtterance(original);
-  utterance.lang=lang;utterance.rate=0.9;utterance.pitch=gender==='female'?1.08:0.92;utterance.volume=1;
-  let voices=window.speechSynthesis.getVoices();
-  const base=lang.split('-')[0].toLowerCase();
-  let selected=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base));
+  utterance.lang=lang;utterance.rate=0.9;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
+  const voices=synth.getVoices()||[];const base=lang.split('-')[0].toLowerCase();
+  const selected=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base));
   if(selected)utterance.voice=selected;
-  utterance.onstart=()=>{$('chatStatus').textContent='Teacher voice playing ('+(selected?.name||'device voice')+')';$('visual')?.classList.add('talking');};
-  utterance.onend=()=>{$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
-  utterance.onerror=e=>{$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice playback error: '+(e.error||'speech failed');onDone?.();};
-  $('chatStatus').textContent='Starting device voice…';
-  window.speechSynthesis.speak(utterance);
-  // Android may populate voices asynchronously; report if synthesis remains queued.
-  setTimeout(()=>{if(window.speechSynthesis.speaking)$('chatStatus').textContent='Teacher speaking ('+(selected?.name||lang)+')…';},500);
- }catch(e){
-  console.error('Native speech failed:',e);
-  $('chatStatus').textContent='No audio voice available: '+(e.message||String(e));
-  onDone?.();
- }
+  utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher voice playing (single playback: '+(selected?.name||'device voice')+')';$('visual')?.classList.add('talking');};
+  utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
+  utterance.onerror=e=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice playback error: '+(e.error||'speech failed');onDone?.();};
+  synth.speak(utterance);
+ }catch(e){console.error('Native speech failed:',e);$('chatStatus').textContent='No audio voice available: '+(e.message||String(e));onDone?.();}
 }
 function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
 function getConfig(){try{return JSON.parse(localStorage.getItem('mmacademy-firebase-config')||'{}')}catch{return {}}}
@@ -109,7 +105,7 @@ const saved=getConfig();const conf=saved.apiKey?saved:DEFAULT_FIREBASE_CONFIG;fo
 $('saveConfig').onclick=saveConfig;$('clearConfig').onclick=()=>{localStorage.removeItem('mmacademy-firebase-config');location.reload()};
 $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher language set to '+$('voiceLang').selectedOptions[0].text+'. Start a new conversation for the change to apply.';});
 $('subject').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher switched to '+$('subject').selectedOptions[0].text+'. Ask your next question.';});
-function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
+function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
 $('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];$('lessonText').textContent=lastLesson;addMsg('Teacher',lastLesson);if(!chatSession){$('chatStatus').textContent='AI is not connected. Check Firebase AI Logic setup.';return;}try{$('chatStatus').textContent='Preparing your guided lesson…';const r=await chatSession.sendMessage('Teach my first short lesson in '+$('subject').value+'. Use this outline: '+lastLesson+' Explain one step, then ask me one simple question.');const txt=r.response.text();if(txt){addMsg('Teacher',txt);read(txt);}$('chatStatus').textContent='Lesson started. Answer the teacher in the chat below.';}catch(e){$('chatStatus').textContent='Lesson request failed: '+(e.message||e);}};
 $('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
@@ -240,7 +236,7 @@ $('voiceMessage').onclick=async()=>{if(voiceMode){
  try{await liveController?.stop()}catch{}
  await cleanupLiveAudio();
  await cleanupLiveAudio();try{await liveSession?.close()}catch{}
- liveController=null;liveSession=null;window.speechSynthesis?.cancel();
+ liveController=null;liveSession=null;nativeSpeechRun++;window.speechSynthesis?.cancel();
  $('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;
  }beginVoiceConversation()};
 window.addEventListener('beforeunload',()=>{try{speechRec?.stop()}catch{}});
