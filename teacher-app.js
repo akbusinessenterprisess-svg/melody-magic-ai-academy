@@ -63,15 +63,17 @@ async function prepareTtsPlayback(){
   if(!ttsMediaDestination)ttsMediaDestination=ttsAudioContext.createMediaStreamDestination();
  }catch(e){console.warn('Audio output preparation failed',e)}
 }
+function selectedLanguageName(){
+ const names={'en-US':'English','hi-IN':'Hindi (हिन्दी)','mr-IN':'Marathi (मराठी)','bn-IN':'Bengali (বাংলা)','ta-IN':'Tamil (தமிழ்)','te-IN':'Telugu (తెలుగు)','ur-PK':'Urdu (اردو)','gu-IN':'Gujarati (ગુજરાતી)','pa-IN':'Punjabi (ਪੰਜਾਬੀ)','es-ES':'Spanish','fr-FR':'French','de-DE':'German','pt-BR':'Portuguese','it-IT':'Italian','ar-SA':'Arabic','zh-CN':'Chinese','ja-JP':'Japanese','ko-KR':'Korean','ru-RU':'Russian','id-ID':'Indonesian','tr-TR':'Turkish','nl-NL':'Dutch','th-TH':'Thai','vi-VN':'Vietnamese','sw-KE':'Swahili'};
+ return names[$('voiceLang').value]||'English';
+}
 async function localizeSpeechText(text,languageName,languageCode){
  if(languageCode==='en-US')return text;
- const translator=getGenerativeModel(ai,{
-  model:'gemini-3.5-flash-lite',
-  systemInstruction:'You are a professional multilingual music teacher and translator. Translate the supplied teacher speech into '+languageName+' only. Preserve the meaning, music terminology, examples and friendly teaching tone. Do not add explanations, English text, labels or quotation marks. If the text is already fully in '+languageName+', return it unchanged.'
- });
- const result=await translator.generateContent('Convert this exact teacher speech into natural spoken '+languageName+'. Output only the translated speech:\\n'+text);
+ const script=languageCode==='hi-IN'?'Use Devanagari script.':languageCode==='mr-IN'?'Use Devanagari script.':languageCode==='ur-PK'?'Use Urdu script.':'Use the normal native writing system for '+languageName+'.';
+ const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'You are a precise translator for a music-teaching app. Translate all supplied content into '+languageName+' only. '+script+' Do not leave English sentences untranslated. Keep necessary music terms in brackets only when there is no natural equivalent. Output only the translated text, with no explanation.'});
+ const result=await translator.generateContent('Translate the following complete teacher reply into '+languageName+' ('+languageCode+'). Every sentence must be in '+languageName+'. '+script+' Preserve meaning and teaching tone. Return only the translation.\\n\\n'+String(text||''));
  const translated=result.response.text().trim();
- if(!translated)throw new Error('Could not prepare speech in '+languageName+'.');
+ if(!translated)throw new Error('Translation returned an empty reply for '+languageName+'.');
  return translated;
 }
 let nativeSpeechRun=0;
@@ -80,14 +82,9 @@ async function read(text,onDone){
  const run=++nativeSpeechRun;
  try{
   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw new Error('Browser speech synthesis is unavailable. Open this page in Chrome.');
-  const lang=$('voiceLang')?.value||'en-US';const languageName=$('voiceLang')?.selectedOptions?.[0]?.text||'English';
+  const lang=$('voiceLang')?.value||'en-US';const languageName=selectedLanguageName();
   $('chatStatus').textContent='Preparing '+languageName+' teacher voice…';
-  let spoken=original;
-  if(!lang.toLowerCase().startsWith('en')){
-   const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'Translate teacher speech into '+languageName+' only. Output only natural spoken '+languageName+' text. Never output English unless it is a necessary music term.'});
-   const tr=await translator.generateContent('Translate this teacher reply into '+languageName+'. Return only the translated text:\\n'+original);
-   spoken=tr.response.text().trim();if(!spoken)throw new Error('Could not translate teacher reply into '+languageName+'.');
-  }
+  const spoken=await localizeSpeechText(original,languageName,lang);
   if(run!==nativeSpeechRun)return;
   const synth=window.speechSynthesis;synth.cancel();await new Promise(resolve=>setTimeout(resolve,180));if(run!==nativeSpeechRun)return;
   const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=lang;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
@@ -111,7 +108,7 @@ $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus
 $('subject').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher switched to '+$('subject').selectedOptions[0].text+'. Ask your next question.';});
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
-$('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];$('lessonText').textContent=lastLesson;addMsg('Teacher',lastLesson);if(!chatSession){$('chatStatus').textContent='AI is not connected. Check Firebase AI Logic setup.';return;}try{$('chatStatus').textContent='Preparing your guided lesson…';const r=await chatSession.sendMessage('Teach my first short lesson in '+$('subject').value+'. Use this outline: '+lastLesson+' Explain one step, then ask me one simple question.');const txt=r.response.text();if(txt){addMsg('Teacher',txt);read(txt);}$('chatStatus').textContent='Lesson started. Answer the teacher in the chat below.';}catch(e){$('chatStatus').textContent='Lesson request failed: '+(e.message||e);}};
+$('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];if(!chatSession){$('chatStatus').textContent='AI is not connected. Check Firebase AI Logic setup.';return;}try{$('chatStatus').textContent='Preparing your lesson in '+selectedLanguageName()+'…';const r=await chatSession.sendMessage('Teach my first short lesson. Use this outline as source material only; translate and teach it entirely in '+selectedLanguageName()+'. Do not copy the English wording. '+lastLesson+' Explain one step, then ask one simple question.');let txt=r.response.text().trim();txt=await localizeSpeechText(txt,selectedLanguageName(),$('voiceLang').value);lastLesson=txt;$('lessonText').textContent=txt;addMsg('Teacher',txt);read(txt); }catch(e){$('chatStatus').textContent='Lesson failed: '+(e.message||e);}};
 $('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
 $('quiz').onclick=()=>{const q={singing:'Why do we relax our shoulders before singing?',hindustani:'What is the first swara called?',carnatic:'Which swara comes after Ma?',guitar:'What are the guitar strings from thickest to thinnest?',bass:'What are the four standard bass strings?',keyboard:'Which white key is immediately to the left of two black keys?',harmonium:'Why should harmonium bellows move steadily?',drums:'What is the steady pulse in music called?',tabla:'Which tabla drum is usually played with the right hand?',violin:'Which is the highest open violin string?',flute:'Why is a steady air stream important?',theory:'Which note follows G in the repeating musical note names?',western:'How many different letter names are in the C major scale?',composition:'What is a musical motif?',songwriting:'What is the hook of a song?',production:'Why do we separate sounds onto tracks?',engineering:'What happens when an audio signal clips?'}[$('subject').value]||'What is one important beginner skill in this subject?';$('lessonText').textContent=q;read(q)};
 async function sendQuestion(question,autoVoice=false){
@@ -119,9 +116,9 @@ async function sendQuestion(question,autoVoice=false){
  if(!chatSession){$('chatStatus').textContent='Save Firebase web config first.';voiceProcessing=false;return;}
  try{
   $('chatStatus').textContent='Teacher is thinking…';
-  const lang=$('voiceLang').selectedOptions[0].text;
-  const r=await chatSession.sendMessage('STRICT LANGUAGE LOCK: Reply ONLY in '+lang+'. Never use Hindi unless Hindi is selected. Do not switch languages based on the student. Keep it to 1–3 short spoken sentences and ask one brief follow-up question. Student says: '+question);
-  const answer=r.response.text().trim();addMsg('Teacher',answer);
+  const lang=selectedLanguageName();
+  const r=await chatSession.sendMessage('Reply to the student in '+lang+' only. Write naturally in its native script. Do not use English sentences. Keep it to 1–3 short spoken sentences and ask one brief follow-up question. Student says: '+question);
+  const answer=await localizeSpeechText(r.response.text().trim(),lang,$('voiceLang').value);addMsg('Teacher',answer);
   $('chatStatus').textContent=voiceMode?'Teacher speaking…':'AI reply received.';
   read(answer,()=>{voiceProcessing=false;if(voiceMode){ $('chatStatus').textContent='Listening… speak when ready.';startListening();}});
  }catch(err){$('chatStatus').textContent='AI error: '+err.message;voiceProcessing=false;if(voiceMode)startListening();}
