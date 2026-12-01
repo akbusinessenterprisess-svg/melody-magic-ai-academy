@@ -87,10 +87,14 @@ async function read(text,onDone){
   const spoken=await localizeSpeechText(original,languageName,lang);
   if(run!==nativeSpeechRun)return;
   const synth=window.speechSynthesis;synth.cancel();await new Promise(resolve=>setTimeout(resolve,180));if(run!==nativeSpeechRun)return;
-  const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=lang;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
-  const voices=synth.getVoices()||[];const base=lang.split('-')[0].toLowerCase();
-  const selected=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base+'-'))||voices.find(v=>v.lang.toLowerCase()===base);
-  if(selected)utterance.voice=selected;
+  const voices=await waitForVoices(synth,4000);if(run!==nativeSpeechRun)return;
+  const base=lang.split('-')[0].toLowerCase();
+  const selected=voices.find(v=>(v.lang||'').toLowerCase()===lang.toLowerCase())||voices.find(v=>(v.lang||'').toLowerCase().startsWith(base+'-'))||voices.find(v=>(v.lang||'').toLowerCase()===base);
+  if(!selected){
+   const languageLabel=languageName;
+   throw new Error('No '+languageLabel+' speech voice is installed on this device. Install the '+languageLabel+' voice in Android Text-to-speech settings, then reload this page. English fallback is disabled.');
+  }
+  const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=selected.lang||lang;utterance.voice=selected;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
   utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher speaking in '+languageName+' ('+(selected?.name||'device '+lang+' voice')+').';$('visual')?.classList.add('talking');};
   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in '+languageName+'.';onDone?.();};
   utterance.onerror=ev=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice error ('+lang+'): '+(ev.error||'speech failed')+'. Check Android text-to-speech voice data.';onDone?.();};
