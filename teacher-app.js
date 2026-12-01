@@ -76,65 +76,27 @@ async function localizeSpeechText(text,languageName,languageCode){
 }
 async function read(text,onDone){
  const original=String(text||'').trim();if(!original){onDone?.();return;}
- if(Date.now()<ttsCooldownUntil){const wait=Math.ceil((ttsCooldownUntil-Date.now())/1000);$('chatStatus').textContent='Voice limit reached. Please wait '+wait+' seconds before speaking again.';onDone?.();return;}
- if(!ai){$('chatStatus').textContent='AI speech is unavailable because the AI connection is not ready.';onDone?.();return;}
+ // Prefer Android/browser native speech for reliable audible output; cloud TTS is bypassed for now.
  try{
-  await prepareTtsPlayback();
-  const selectedLang=$('voiceLang')?.value||'en-US';
-  const languageName=$('voiceLang')?.selectedOptions?.[0]?.text||selectedLang;
-  $('chatStatus').textContent=selectedLang==='en-US'?'Generating teacher voice…':'Preparing '+languageName+' speech…';
-  const spoken=await localizeSpeechText(original,languageName,selectedLang);
-  const voiceName=gender==='female'?'Kore':'Puck';
-  const ttsModel=getGenerativeModel(ai,{
-   model:'gemini-3.8-flash-lite-tts',
-   generationConfig:{
-    responseModalities:[ResponseModality.AUDIO],
-    speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:selectedLang}
-   }
-  });
-  const result=await ttsModel.generateContent([{text:spoken,speechMetadata:{style:gender==='female'?'Warm, clear, friendly female music teacher. Natural Indian pronunciation.':'Warm, clear, friendly male music teacher. Natural Indian pronunciation.'}}]);
-  const response=result.response;
-  const parts=response.inlineDataParts?.()||[];
-  const candidateParts=response.candidates?.[0]?.content?.parts||[];
-  const audioPart=parts.find(part=>String(part.mimeType||'').startsWith('audio/'))||candidateParts.find(part=>String(part.mimeType||part.inlineData?.mimeType||'').startsWith('audio/'));
-  const audioBase64=audioPart?.inlineData?.data||audioPart?.data;
-  if(!audioBase64){const detail=candidateParts.map(part=>Object.keys(part||{}).join(',')).join(' | ')||'no candidate parts';throw new Error('Gemini returned no audio data ('+detail+'). Check TTS model access and App Check.');}
-  const wavBytes=Uint8Array.from(atob(audioBase64),ch=>ch.charCodeAt(0));
-  const audioBuffer=await ttsAudioContext.decodeAudioData(wavBytes.buffer.slice(0));
-  try{ttsCurrentSource?.stop()}catch{}
-  const source=ttsAudioContext.createBufferSource();source.buffer=audioBuffer;ttsCurrentSource=source;
-  // Always play speech through the device speakers/headphones. Avatar stream is an additional branch only.
-  source.connect(ttsAudioContext.destination);
-  if(avatar3d?.attachStream&&ttsMediaDestination){
-   try{
-    if(!ttsStreamAttached){await avatar3d.attachStream(ttsMediaDestination.stream);ttsStreamAttached=true;}
-    source.connect(ttsMediaDestination);
-   }catch(avatarAudioError){console.warn('Avatar lip-sync stream unavailable:',avatarAudioError);ttsStreamAttached=false;}
-  }
-  source.onended=()=>{$('visual')?.classList.remove('talking');if(ttsCurrentSource===source)ttsCurrentSource=null;onDone?.()};
-  $('visual')?.classList.add('talking');$('chatStatus').textContent='Teacher speaking in '+languageName+'…';
-  source.start();
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw new Error('Browser speech synthesis is not available. Open this page in Chrome.');
+  window.speechSynthesis.cancel();
+  const lang=$('voiceLang')?.value||'en-US';
+  const utterance=new SpeechSynthesisUtterance(original);
+  utterance.lang=lang;utterance.rate=0.9;utterance.pitch=gender==='female'?1.08:0.92;utterance.volume=1;
+  let voices=window.speechSynthesis.getVoices();
+  const base=lang.split('-')[0].toLowerCase();
+  let selected=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base));
+  if(selected)utterance.voice=selected;
+  utterance.onstart=()=>{$('chatStatus').textContent='Teacher voice playing ('+(selected?.name||'device voice')+')';$('visual')?.classList.add('talking');};
+  utterance.onend=()=>{$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
+  utterance.onerror=e=>{$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice playback error: '+(e.error||'speech failed');onDone?.();};
+  $('chatStatus').textContent='Starting device voice…';
+  window.speechSynthesis.speak(utterance);
+  // Android may populate voices asynchronously; report if synthesis remains queued.
+  setTimeout(()=>{if(window.speechSynthesis.speaking)$('chatStatus').textContent='Teacher speaking ('+(selected?.name||lang)+')…';},500);
  }catch(e){
-  const errorText=e?.message||String(e);if(errorText.includes('429')||/quota exceeded|requests per minute/i.test(errorText))ttsCooldownUntil=Date.now()+35000;
-  console.error('Gemini TTS failed:',e);
-  $('visual')?.classList.remove('talking');
-  // Browser speech fallback: ensure the teacher can still speak if cloud TTS fails.
-  try{
-   if(window.speechSynthesis&&window.SpeechSynthesisUtterance){
-    const fallbackUtterance=new SpeechSynthesisUtterance(original);
-    fallbackUtterance.lang=$('voiceLang')?.value||'en-US';
-    fallbackUtterance.rate=0.92;
-    const voiceList=window.speechSynthesis.getVoices();
-    const matchingVoice=voiceList.find(v=>v.lang.toLowerCase()===fallbackUtterance.lang.toLowerCase())||voiceList.find(v=>v.lang.toLowerCase().startsWith(fallbackUtterance.lang.split('-')[0].toLowerCase()));
-    if(matchingVoice)fallbackUtterance.voice=matchingVoice;
-    fallbackUtterance.onend=()=>{ $('chatStatus').textContent='Teacher speaking (device voice)…';onDone?.();};
-    fallbackUtterance.onerror=ev=>{ $('chatStatus').textContent='Voice playback failed: '+(ev.error||'device speech error');onDone?.();};
-    $('chatStatus').textContent='Cloud voice failed; trying device voice…';
-    window.speechSynthesis.cancel();window.speechSynthesis.speak(fallbackUtterance);
-    return;
-   }
-  }catch(fallbackError){console.error('Device speech fallback error:',fallbackError);}
-  $('chatStatus').textContent='AI voice failed: '+(e?.message||String(e))+'; device voice unavailable.';
+  console.error('Native speech failed:',e);
+  $('chatStatus').textContent='No audio voice available: '+(e.message||String(e));
   onDone?.();
  }
 }
