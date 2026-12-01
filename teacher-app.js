@@ -103,11 +103,14 @@ async function read(text,onDone){
   const audioBuffer=await ttsAudioContext.decodeAudioData(wavBytes.buffer.slice(0));
   try{ttsCurrentSource?.stop()}catch{}
   const source=ttsAudioContext.createBufferSource();source.buffer=audioBuffer;ttsCurrentSource=source;
-  let routedToAvatar=false;
+  // Always play speech through the device speakers/headphones. Avatar stream is an additional branch only.
+  source.connect(ttsAudioContext.destination);
   if(avatar3d?.attachStream&&ttsMediaDestination){
-   try{if(!ttsStreamAttached){await avatar3d.attachStream(ttsMediaDestination.stream);ttsStreamAttached=true;}routedToAvatar=true;}catch(avatarAudioError){console.warn('Avatar lip-sync stream unavailable; playing audio directly:',avatarAudioError);ttsStreamAttached=false;}
+   try{
+    if(!ttsStreamAttached){await avatar3d.attachStream(ttsMediaDestination.stream);ttsStreamAttached=true;}
+    source.connect(ttsMediaDestination);
+   }catch(avatarAudioError){console.warn('Avatar lip-sync stream unavailable:',avatarAudioError);ttsStreamAttached=false;}
   }
-  source.connect(routedToAvatar?ttsMediaDestination:ttsAudioContext.destination);
   source.onended=()=>{$('visual')?.classList.remove('talking');if(ttsCurrentSource===source)ttsCurrentSource=null;onDone?.()};
   $('visual')?.classList.add('talking');$('chatStatus').textContent='Teacher speaking in '+languageName+'…';
   source.start();
