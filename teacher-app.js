@@ -91,12 +91,9 @@ async function read(text,onDone){
   const base=lang.split('-')[0].toLowerCase();
   const normLocale=value=>(value||'').toLowerCase().replace(/_/g,'-');
   const selected=voices.find(v=>normLocale(v.lang)===normLocale(lang))||voices.find(v=>normLocale(v.lang).split('-')[0]===base);
-  // English previously worked through Android's default TTS voice. Do not block it
-  // just because Chrome temporarily returns an empty or differently-tagged voice list.
-  if(!selected&&base!=='en'){
-   const languageLabel=languageName;
-   throw new Error('No '+languageLabel+' speech voice is available. Install its voice data in Android Text-to-speech settings, then reload this page.');
-  }
+  // If Chrome does not expose the installed voice in getVoices(), still ask
+  // Android's speech engine for the requested language using the BCP-47 language tag.
+  // Do not assign an English voice as a fallback for another language.
   const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=selected?.lang||lang;if(selected)utterance.voice=selected;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
   utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher speaking in '+languageName+' ('+(selected?.name||'device '+lang+' voice')+').';$('visual')?.classList.add('talking');};
   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in '+languageName+'.';onDone?.();};
