@@ -100,7 +100,7 @@ async function read(text,onDone){
       }
      }
     });
-    const result=await voiceModel.generateContent([{type:'text',text:spoken,speechMetadata:{style:'Warm, clear, friendly music teacher. Natural conversational pace.'}}]);
+    const result=await voiceModel.generateContent([{text:spoken,speechMetadata:{style:'Warm, clear, friendly music teacher. Natural conversational pace.'}}]);
     if(run!==nativeSpeechRun)return;
     const audioPart=result.response.inlineDataParts()?.find(part=>String(part.mimeType||'').startsWith('audio/'));
     const audioBase64=audioPart?.inlineData?.data;
