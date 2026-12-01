@@ -118,7 +118,23 @@ async function read(text,onDone){
   const errorText=e?.message||String(e);if(errorText.includes('429')||/quota exceeded|requests per minute/i.test(errorText))ttsCooldownUntil=Date.now()+35000;
   console.error('Gemini TTS failed:',e);
   $('visual')?.classList.remove('talking');
-  $('chatStatus').textContent='AI voice error: '+(e?.message||String(e))+'. Your text reply is still available.';
+  // Browser speech fallback: ensure the teacher can still speak if cloud TTS fails.
+  try{
+   if(window.speechSynthesis&&window.SpeechSynthesisUtterance){
+    const fallbackUtterance=new SpeechSynthesisUtterance(original);
+    fallbackUtterance.lang=$('voiceLang')?.value||'en-US';
+    fallbackUtterance.rate=0.92;
+    const voiceList=window.speechSynthesis.getVoices();
+    const matchingVoice=voiceList.find(v=>v.lang.toLowerCase()===fallbackUtterance.lang.toLowerCase())||voiceList.find(v=>v.lang.toLowerCase().startsWith(fallbackUtterance.lang.split('-')[0].toLowerCase()));
+    if(matchingVoice)fallbackUtterance.voice=matchingVoice;
+    fallbackUtterance.onend=()=>{ $('chatStatus').textContent='Teacher speaking (device voice)…';onDone?.();};
+    fallbackUtterance.onerror=ev=>{ $('chatStatus').textContent='Voice playback failed: '+(ev.error||'device speech error');onDone?.();};
+    $('chatStatus').textContent='Cloud voice failed; trying device voice…';
+    window.speechSynthesis.cancel();window.speechSynthesis.speak(fallbackUtterance);
+    return;
+   }
+  }catch(fallbackError){console.error('Device speech fallback error:',fallbackError);}
+  $('chatStatus').textContent='AI voice failed: '+(e?.message||String(e))+'; device voice unavailable.';
   onDone?.();
  }
 }
