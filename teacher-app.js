@@ -77,24 +77,28 @@ async function localizeSpeechText(text,languageName,languageCode){
 let nativeSpeechRun=0;
 async function read(text,onDone){
  const original=String(text||'').trim();if(!original){onDone?.();return;}
+ const run=++nativeSpeechRun;
  try{
-  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw new Error('Browser speech synthesis is not available. Open this page in Chrome.');
-  const run=++nativeSpeechRun;const synth=window.speechSynthesis;
-  synth.cancel();$('visual')?.classList.remove('talking');
-  $('chatStatus').textContent='Preparing single voice playback…';
-  // Android Chrome can retain a just-cancelled utterance; wait briefly before starting exactly one.
-  await new Promise(resolve=>setTimeout(resolve,180));if(run!==nativeSpeechRun)return;
-  const lang=$('voiceLang')?.value||'en-US';
-  const utterance=new SpeechSynthesisUtterance(original);
-  utterance.lang=lang;utterance.rate=0.9;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw new Error('Browser speech synthesis is unavailable. Open this page in Chrome.');
+  const lang=$('voiceLang')?.value||'en-US';const languageName=$('voiceLang')?.selectedOptions?.[0]?.text||'English';
+  $('chatStatus').textContent='Preparing '+languageName+' teacher voice…';
+  let spoken=original;
+  if(!lang.toLowerCase().startsWith('en')){
+   const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'Translate teacher speech into '+languageName+' only. Output only natural spoken '+languageName+' text. Never output English unless it is a necessary music term.'});
+   const tr=await translator.generateContent('Translate this teacher reply into '+languageName+'. Return only the translated text:\\n'+original);
+   spoken=tr.response.text().trim();if(!spoken)throw new Error('Could not translate teacher reply into '+languageName+'.');
+  }
+  if(run!==nativeSpeechRun)return;
+  const synth=window.speechSynthesis;synth.cancel();await new Promise(resolve=>setTimeout(resolve,180));if(run!==nativeSpeechRun)return;
+  const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=lang;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
   const voices=synth.getVoices()||[];const base=lang.split('-')[0].toLowerCase();
-  const selected=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base));
+  const selected=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base+'-'))||voices.find(v=>v.lang.toLowerCase()===base);
   if(selected)utterance.voice=selected;
-  utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher voice playing (single playback: '+(selected?.name||'device voice')+')';$('visual')?.classList.add('talking');};
-  utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
-  utterance.onerror=e=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice playback error: '+(e.error||'speech failed');onDone?.();};
+  utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher speaking in '+languageName+' ('+(selected?.name||'device '+lang+' voice')+').';$('visual')?.classList.add('talking');};
+  utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in '+languageName+'.';onDone?.();};
+  utterance.onerror=ev=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice error ('+lang+'): '+(ev.error||'speech failed')+'. Check Android text-to-speech voice data.';onDone?.();};
   synth.speak(utterance);
- }catch(e){console.error('Native speech failed:',e);$('chatStatus').textContent='No audio voice available: '+(e.message||String(e));onDone?.();}
+ }catch(err){if(run!==nativeSpeechRun)return;console.error('Teacher speech failed:',err);$('chatStatus').textContent='Teacher voice error: '+(err.message||String(err));onDone?.();}
 }
 function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
 function getConfig(){try{return JSON.parse(localStorage.getItem('mmacademy-firebase-config')||'{}')}catch{return {}}}
