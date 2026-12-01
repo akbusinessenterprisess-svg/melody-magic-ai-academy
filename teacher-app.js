@@ -63,6 +63,7 @@ async function prepareTtsPlayback(){
   if(!ttsMediaDestination)ttsMediaDestination=ttsAudioContext.createMediaStreamDestination();
  }catch(e){console.warn('Audio output preparation failed',e)}
 }
+document.addEventListener('pointerdown',()=>{prepareTtsPlayback()},{once:true});
 function selectedLanguageName(){
  const names={'en-US':'English','hi-IN':'Hindi (हिन्दी)','mr-IN':'Marathi (मराठी)','bn-IN':'Bengali (বাংলা)','ta-IN':'Tamil (தமிழ்)','te-IN':'Telugu (తెలుగు)','ur-PK':'Urdu (اردو)','gu-IN':'Gujarati (ગુજરાતી)','pa-IN':'Punjabi (ਪੰਜਾਬੀ)','es-ES':'Spanish','fr-FR':'French','de-DE':'German','pt-BR':'Portuguese','it-IT':'Italian','ar-SA':'Arabic','zh-CN':'Chinese','ja-JP':'Japanese','ko-KR':'Korean','ru-RU':'Russian','id-ID':'Indonesian','tr-TR':'Turkish','nl-NL':'Dutch','th-TH':'Thai','vi-VN':'Vietnamese','sw-KE':'Swahili'};
  return names[$('voiceLang').value]||'English';
@@ -78,30 +79,54 @@ async function localizeSpeechText(text,languageName,languageCode){
 }
 let nativeSpeechRun=0;
 async function read(text,onDone){
- const original=String(text||'').trim();if(!original){onDone?.();return;}
- const run=++nativeSpeechRun;
- try{
-  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw new Error('Browser speech synthesis is unavailable. Open this page in Chrome.');
-  const lang=$('voiceLang')?.value||'en-US';const languageName=selectedLanguageName();
-  $('chatStatus').textContent='Preparing '+languageName+' teacher voice…';
-  const spoken=await localizeSpeechText(original,languageName,lang);
-  if(run!==nativeSpeechRun)return;
-  const synth=window.speechSynthesis;synth.cancel();await new Promise(resolve=>setTimeout(resolve,180));if(run!==nativeSpeechRun)return;
-  const voices=await waitForVoices(synth,4000);if(run!==nativeSpeechRun)return;
-  const base=lang.split('-')[0].toLowerCase();
-  const normLocale=value=>(value||'').toLowerCase().replace(/_/g,'-');
-  const selected=voices.find(v=>normLocale(v.lang)===normLocale(lang))||voices.find(v=>normLocale(v.lang).split('-')[0]===base);
-  // If Chrome does not expose the installed voice in getVoices(), still ask
-  // Android's speech engine for the requested language using the BCP-47 language tag.
-  // Do not assign an English voice as a fallback for another language.
-  const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=selected?.lang||lang;if(selected)utterance.voice=selected;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
-  utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher speaking in '+languageName+' ('+(selected?.name||'device '+lang+' voice')+').';$('visual')?.classList.add('talking');};
-  utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in '+languageName+'.';onDone?.();};
-  utterance.onerror=ev=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice error ('+lang+'): '+(ev.error||'speech failed')+'. Check Android text-to-speech voice data.';onDone?.();};
-  synth.speak(utterance);
- }catch(err){if(run!==nativeSpeechRun)return;console.error('Teacher speech failed:',err);$('chatStatus').textContent='Teacher voice error: '+(err.message||String(err));onDone?.();}
-}
-function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
+  const original=String(text||'').trim();if(!original){onDone?.();return;}
+  const run=++nativeSpeechRun;
+  try{
+   const lang=$('voiceLang')?.value||'en-US';const languageName=selectedLanguageName();
+   $('chatStatus').textContent='Preparing '+languageName+' teacher voice…';
+   const spoken=await localizeSpeechText(original,languageName,lang);
+   if(run!==nativeSpeechRun)return;
+   if(lang!=='en-US'){
+    $('chatStatus').textContent='Generating '+languageName+' teacher audio…';
+    await prepareTtsPlayback();if(run!==nativeSpeechRun)return;
+    if(!ai)throw new Error('Firebase AI is not connected.');
+    const voiceModel=getGenerativeModel(ai,{
+     model:'gemini-3.8-flash-lite-tts',
+     generationConfig:{
+      responseModalities:[ResponseModality.AUDIO],
+      speechConfig:{
+       voiceConfig:{prebuiltVoiceConfig:{voiceName:gender==='female'?'Aoede':'Puck'}},
+       languageCode:lang
+      }
+     }
+    });
+    const result=await voiceModel.generateContent([{type:'text',text:spoken,speechMetadata:{style:'Warm, clear, friendly music teacher. Natural conversational pace.'}}]);
+    if(run!==nativeSpeechRun)return;
+    const audioPart=result.response.inlineDataParts()?.find(part=>String(part.mimeType||'').startsWith('audio/'));
+    const audioBase64=audioPart?.inlineData?.data;
+    if(!audioBase64)throw new Error('The speech service returned no audio. Please try again.');
+    const wavBuffer=Uint8Array.from(atob(audioBase64),char=>char.charCodeAt(0)).buffer;
+    if(ttsAudioContext.state==='suspended')await ttsAudioContext.resume();
+    const decoded=await ttsAudioContext.decodeAudioData(wavBuffer);
+    if(run!==nativeSpeechRun)return;
+    try{ttsCurrentSource?.stop()}catch{}
+    const source=ttsAudioContext.createBufferSource();source.buffer=decoded;source.connect(ttsAudioContext.destination);ttsCurrentSource=source;
+    source.onended=()=>{if(run!==nativeSpeechRun)return;ttsCurrentSource=null;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in '+languageName+'.';onDone?.();};
+    $('chatStatus').textContent='Teacher speaking in '+languageName+' · AI voice';
+    $('visual')?.classList.add('talking');source.start(0);return;
+   }
+   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw new Error('Browser speech synthesis is unavailable. Open this page in Chrome.');
+   const synth=window.speechSynthesis;synth.cancel();await new Promise(resolve=>setTimeout(resolve,180));if(run!==nativeSpeechRun)return;
+   const voices=await waitForVoices(synth,4000);if(run!==nativeSpeechRun)return;
+   const selected=voices.find(v=>(v.lang||'').toLowerCase()==='en-us')||voices.find(v=>(v.lang||'').toLowerCase().startsWith('en'));
+   const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=selected?.lang||'en-US';if(selected)utterance.voice=selected;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
+   utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher speaking in English.';$('visual')?.classList.add('talking');};
+   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in English.';onDone?.();};
+   utterance.onerror=ev=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice error (en-US): '+(ev.error||'speech failed');onDone?.();};
+   synth.speak(utterance);
+  }catch(err){if(run!==nativeSpeechRun)return;console.error('Teacher speech failed:',err);$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher voice error ('+($('voiceLang')?.value||'en-US')+'): '+(err.message||String(err));onDone?.();}
+ }
+ function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
 function getConfig(){try{return JSON.parse(localStorage.getItem('mmacademy-firebase-config')||'{}')}catch{return {}}}
 function saveConfig(){const conf={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim(),storageBucket:$('storageBucket').value.trim(),messagingSenderId:$('messagingSenderId').value.trim()};if(!conf.apiKey||!conf.projectId||!conf.appId){status('Please enter apiKey, projectId and appId.');return false;}localStorage.setItem('mmacademy-firebase-config',JSON.stringify(conf));if(setupAI(conf)){status('Firebase config saved. AI teacher initialized.');return true;}return false}
 function setupAI(conf){try{if(!app)app=initializeApp(conf);if(!appCheck){try{appCheck=initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),isTokenAutoRefreshEnabled:true});}catch(checkError){console.error('App Check initialization failed:',checkError);throw new Error('App Check could not initialize: '+(checkError.message||checkError));}}ai=getAI(app,{backend:new GoogleAIBackend()});refreshChatSession();return true;}catch(e){ai=null;chatModel=null;chatSession=null;window.__mmAiInitError=e;status('AI connection setup failed: '+(e.message||e));return false;}}
