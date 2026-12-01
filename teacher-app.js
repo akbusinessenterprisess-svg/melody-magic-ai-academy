@@ -86,43 +86,14 @@ async function read(text,onDone){
    $('chatStatus').textContent='Preparing '+languageName+' teacher voice…';
    const spoken=await localizeSpeechText(original,languageName,lang);
    if(run!==nativeSpeechRun)return;
-   if(lang!=='en-US'){
-    $('chatStatus').textContent='Generating '+languageName+' teacher audio…';
-    await prepareTtsPlayback();if(run!==nativeSpeechRun)return;
-    if(!ai)throw new Error('Firebase AI is not connected.');
-    const voiceModel=getGenerativeModel(ai,{
-     model:'gemini-3.8-flash-lite-tts',
-     generationConfig:{
-      responseModalities:[ResponseModality.AUDIO],
-      speechConfig:{
-       voiceConfig:{prebuiltVoiceConfig:{voiceName:gender==='female'?'Aoede':'Puck'}},
-       languageCode:lang
-      }
-     }
-    });
-    const result=await voiceModel.generateContent([{text:spoken,speechMetadata:{style:'Warm, clear, friendly music teacher. Natural conversational pace.'}}]);
-    if(run!==nativeSpeechRun)return;
-    const audioPart=result.response.inlineDataParts()?.find(part=>String(part.mimeType||'').startsWith('audio/'));
-    const audioBase64=audioPart?.inlineData?.data;
-    if(!audioBase64)throw new Error('The speech service returned no audio. Please try again.');
-    const wavBuffer=Uint8Array.from(atob(audioBase64),char=>char.charCodeAt(0)).buffer;
-    if(ttsAudioContext.state==='suspended')await ttsAudioContext.resume();
-    const decoded=await ttsAudioContext.decodeAudioData(wavBuffer);
-    if(run!==nativeSpeechRun)return;
-    try{ttsCurrentSource?.stop()}catch{}
-    const source=ttsAudioContext.createBufferSource();source.buffer=decoded;source.connect(ttsAudioContext.destination);ttsCurrentSource=source;
-    source.onended=()=>{if(run!==nativeSpeechRun)return;ttsCurrentSource=null;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in '+languageName+'.';onDone?.();};
-    $('chatStatus').textContent='Teacher speaking in '+languageName+' · AI voice';
-    $('visual')?.classList.add('talking');source.start(0);return;
-   }
    if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw new Error('Browser speech synthesis is unavailable. Open this page in Chrome.');
    const synth=window.speechSynthesis;synth.cancel();await new Promise(resolve=>setTimeout(resolve,180));if(run!==nativeSpeechRun)return;
    const voices=await waitForVoices(synth,4000);if(run!==nativeSpeechRun)return;
-   const selected=voices.find(v=>(v.lang||'').toLowerCase()==='en-us')||voices.find(v=>(v.lang||'').toLowerCase().startsWith('en'));
-   const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=selected?.lang||'en-US';if(selected)utterance.voice=selected;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
-   utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher speaking in English.';$('visual')?.classList.add('talking');};
-   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in English.';onDone?.();};
-   utterance.onerror=ev=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice error (en-US): '+(ev.error||'speech failed');onDone?.();};
+   const normalizedLang=lang.toLowerCase();const selected=voices.find(v=>(v.lang||'').toLowerCase()===normalizedLang)||voices.find(v=>(v.lang||'').toLowerCase().startsWith(normalizedLang.split('-')[0]));
+   const utterance=new SpeechSynthesisUtterance(spoken);utterance.lang=selected?.lang||lang;if(selected)utterance.voice=selected;utterance.rate=0.88;utterance.pitch=gender==='female'?1.05:0.95;utterance.volume=1;
+   utterance.onstart=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher speaking in '+languageName+' · device voice';$('visual')?.classList.add('talking');};
+   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking in '+languageName+'.';onDone?.();};
+   utterance.onerror=ev=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Device voice unavailable for '+languageName+' ('+lang+'): '+(ev.error||'speech failed')+'. Text is still available.';onDone?.();};
    synth.speak(utterance);
   }catch(err){if(run!==nativeSpeechRun)return;console.error('Teacher speech failed:',err);$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher voice error ('+($('voiceLang')?.value||'en-US')+'): '+(err.message||String(err));onDone?.();}
  }
