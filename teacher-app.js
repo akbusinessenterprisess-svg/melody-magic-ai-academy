@@ -206,31 +206,19 @@ async function cleanupLiveAudio(){
 }
 async function beginVoiceConversation(){
  if(!ai){$('chatStatus').textContent='AI teacher is not connected. Check Firebase AI and App Check setup.';return;}
- 
- voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop live conversation';$('chatStatus').textContent='Connecting live AI teacher…';
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){$('chatStatus').textContent='Voice input is not supported in this browser. Open this page in Chrome.';return;}
+ voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop voice conversation';
+ $('chatStatus').textContent='Preparing '+selectedLanguageName()+' teacher…';
+ const intro='नमस्ते! मैं Melody Magic की आपकी संगीत शिक्षिका हूँ। आज हम '+$('subject').selectedOptions[0].text+' सीखेंगे। आप बोलकर अपना सवाल पूछ सकते हैं।';
  try{
-  liveSession=await createLiveTeacherModel().connect();
-  await startLiveMicrophone(liveSession);
-  if(!voiceMode){await cleanupLiveAudio();await liveSession.close();liveSession=null;return;}
-  liveReceiveTask=receiveLiveAudio(liveSession);
-  $('chatStatus').textContent='Live voice connected. Talk naturally; the 3D teacher will speak and lip-sync.';
-  const introLanguage=selectedLanguageName();
-  await liveSession.send('IMPORTANT: Your complete spoken introduction MUST be in '+introLanguage+' only. Use its native script and natural pronunciation. Do not say any English greeting or English sentence. You are the '+$('subject').selectedOptions[0].text+' teacher. Briefly introduce yourself and ask one simple opening question in '+introLanguage+'.',true);
-  voiceProcessing=false;
+  const localizedIntro=await localizeSpeechText(intro,selectedLanguageName(),$('voiceLang').value);
+  if(!voiceMode)return;
+  addMsg('Teacher',localizedIntro);
+  read(localizedIntro,()=>{voiceProcessing=false;if(voiceMode)startListening()});
  }catch(err){
-  await cleanupLiveAudio();try{await liveSession?.close()}catch{}liveSession=null;liveController=null;
-  SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(SpeechRecognitionCtor&&('speechSynthesis'in window)){
-   voiceMode=true;voiceProcessing=false;
-   $('voiceMessage').textContent='⏹️ Stop voice conversation';
-   $('chatStatus').textContent='Live audio is unavailable. Starting spoken conversation mode…';
-   const intro='Hello! I am your Melody Magic music teacher. Let us learn '+$('subject').selectedOptions[0].text+'. Please speak naturally; I will listen and reply aloud.';
-   localizeSpeechText(intro,selectedLanguageName(),$('voiceLang').value).then(translatedIntro=>{if(voiceMode)read(translatedIntro,()=>{if(voiceMode)startListening()})}).catch(error=>{$('chatStatus').textContent='Could not prepare '+selectedLanguageName()+' introduction: '+(error.message||error);voiceMode=false;voiceProcessing=false;$('voiceMessage').textContent='🎙️ Start live voice conversation';});
-   return;
-  }
-  voiceMode=false;voiceProcessing=false;
-  $('voiceMessage').textContent='🎙️ Start live voice conversation';
-  $('chatStatus').textContent='Live voice could not start: '+(err.message||err)+'. This browser does not support spoken fallback; try Chrome and allow microphone access.';
+  voiceMode=false;voiceProcessing=false;$('voiceMessage').textContent='🎙️ Start live voice conversation';
+  $('chatStatus').textContent='Could not prepare '+selectedLanguageName()+' voice: '+(err.message||err);
  }
 }
 $('voiceMessage').onclick=async()=>{if(voiceMode){
