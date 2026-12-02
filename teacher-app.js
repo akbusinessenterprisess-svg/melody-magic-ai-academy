@@ -170,6 +170,41 @@ async function playSingingDemo(){
   $('chatStatus').textContent='Teacher demo: Sa Re Ga Ma Pa Ma Ga Re Sa. This is a synthesized vocal-style tone, not a human voice. Sing it back, then check your pitch.';
  }catch(e){$('chatStatus').textContent='Could not play singing demo: '+(e.message||e);}
 }
+
+const sargamOffsets=[0,2,4,5,7,9,11,12];
+const sargamNames=['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'];
+const alankarPatterns=[
+ [0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],
+ [0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],
+ [0,1,2,1,2,3,2,3,4,3,4,5,4,5,6,5,6,7],
+ [0,1,2,3,1,2,3,4,2,3,4,5,3,4,5,6,4,5,6,7],
+ [0,1,0,1,2,3,2,3,4,5,4,5,6,7,6,7],
+ [0,2,1,3,2,4,3,5,4,6,5,7],
+ [0,1,2,2,1,0,1,2,3,3,2,1,2,3,4,4,3,2],
+ [0,1,2,3,3,2,1,0,1,2,3,4,4,3,2,1],
+ [0,2,1,3,2,4,3,5,4,6,5,7,7,5,6,4,5,3,4,2,3,1,2,0],
+ [0,1,3,2,4,3,5,4,6,5,7,6,7,5,6,4,5,3,4,2,3,1,2,0]
+];
+function sargamHz(index){const midi=Number($('saScale').value)+sargamOffsets[index];return 440*Math.pow(2,(midi-69)/12)}
+async function playSargamSequence(indices){
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio not supported');
+  if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
+  const step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
+  indices.forEach((idx,i)=>{const t=start+i*step,hz=sargamHz(idx),dur=step*.88;
+   const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+   osc.type='triangle';osc.frequency.setValueAtTime(hz,t);filter.type='lowpass';filter.frequency.value=1500;
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.11,t+.06);gain.gain.setTargetAtTime(.0001,t+dur-.12,.06);
+   osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+dur);
+  });
+  $('sargamText').textContent='Playing: '+indices.map(i=>sargamNames[i]).join(' · ')+'. Now sing the same phrase after the reference.';
+ }catch(e){$('sargamText').textContent='Playback error: '+(e.message||e)}
+}
+$('playAaroh').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);
+$('playAvroh').onclick=()=>playSargamSequence([7,6,5,4,3,2,1,0]);
+$('playAlankar').onclick=()=>playSargamSequence(alankarPatterns[Number($('alankarSelect').value)||0]);
+$('saScale').onchange=()=>{$('sargamText').textContent='Sa changed. Practice in '+$('saScale').selectedOptions[0].text+'. Aaroh and Avroh are ready.'};
+
 function estimatePitch(buffer,sampleRate){
  let energy=0;for(let i=0;i<buffer.length;i++)energy+=buffer[i]*buffer[i];
  if(Math.sqrt(energy/buffer.length)<0.012)return null;
