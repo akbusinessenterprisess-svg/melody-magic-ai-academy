@@ -52,21 +52,87 @@ async function load3DTeacher(){
   status((gender==='female'?'Female':'Male')+' 3D teacher ready. Choose a lesson or start voice conversation.');
  }catch(e){avatar3d=null;container.innerHTML='<div style="padding:16px;color:#f5c542;text-align:center">3D teacher failed to load: '+(e.message||e)+'</div>';status('3D teacher error: '+(e.message||e));}
 }
-function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: You cannot produce a sung musical note through ordinary spoken text-to-speech. Never say 'I will sing a note for you' or claim you played a note. For vocal exercises, tell the student to use the on-page 'Hear sample note (Sa)' button to hear the actual reference tone, then invite them to sing it back. Keep replies to 1-3 short spoken sentences.`}
-function status(msg){$('status').textContent=msg}\nlet sampleNoteContext=null;\nfunction playSampleNote(){
+function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page can play a synthetic vowel-coloured reference tone and check the student's pitch. Never claim the tone is a natural human singing recording. For vocal exercises, guide the student to play a note from the on-page scale, sing it back, and use the pitch checker. Keep replies to 1-3 short spoken sentences.`}
+function status(msg){$('status').textContent=msg}
+let sampleNoteContext=null;
+let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
+const vocalNotes=[
+ {name:'Sa',label:'C4',hz:261.63},{name:'Re',label:'D4',hz:293.66},
+ {name:'Ga',label:'E4',hz:329.63},{name:'Ma',label:'F4',hz:349.23},
+ {name:'Pa',label:'G4',hz:392.00},{name:'Dha',label:'A4',hz:440.00},
+ {name:'Ni',label:'B4',hz:493.88},{name:'Sa′',label:'C5',hz:523.25}
+];
+let currentVocalNote=vocalNotes[0];
+function playSampleNote(note=currentVocalNote){
  try{
   const AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(!AudioCtx)throw new Error('This browser does not support audio playback.');
+  if(!AudioCtx)throw new Error('Audio playback is not supported in this browser.');
   if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
-  const ctx=sampleNoteContext;
-  const start=ctx.currentTime+0.04;
-  if(ctx.state==='suspended')ctx.resume();
-  const master=ctx.createGain();master.gain.setValueAtTime(0.0001,start);master.gain.exponentialRampToValueAtTime(0.22,start+0.08);master.gain.setTargetAtTime(0.0001,start+1.45,0.18);master.connect(ctx.destination);
-  [1,2,3].forEach((harmonic,index)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=261.63*harmonic;gain.gain.value=[1,0.22,0.08][index];osc.connect(gain);gain.connect(master);osc.start(start);osc.stop(start+2.15);});
-  $('chatStatus').textContent='Playing sample note: Sa (C4), 262 Hz.';
- }catch(e){$('chatStatus').textContent='Could not play sample note: '+(e.message||e);}
+  const ctx=sampleNoteContext;if(ctx.state==='suspended')ctx.resume();
+  currentVocalNote=note;
+  const start=ctx.currentTime+0.04,duration=1.8;
+  const master=ctx.createGain();master.gain.setValueAtTime(0.0001,start);master.gain.exponentialRampToValueAtTime(0.16,start+0.12);master.gain.setTargetAtTime(0.0001,start+duration-0.25,0.16);master.connect(ctx.destination);
+  // A synthetic vowel-coloured reference tone; it is not a human vocal recording.
+  for(let harmonic=1;harmonic<=12;harmonic++){
+   const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+   osc.type='sawtooth';osc.frequency.setValueAtTime(note.hz*harmonic,start);
+   filter.type='lowpass';filter.frequency.value=2600;filter.Q.value=0.5;
+   const f=note.hz*harmonic;
+   const formant=Math.exp(-Math.pow((f-750)/420,2))+0.55*Math.exp(-Math.pow((f-1250)/550,2))+0.18*Math.exp(-Math.pow((f-2300)/700,2));
+   gain.gain.value=formant/(harmonic*1.8);
+   osc.connect(filter);filter.connect(gain);gain.connect(master);osc.start(start);osc.stop(start+duration);
+  }
+  $('chatStatus').textContent='Reference tone: '+note.name+' ('+note.label+', '+Math.round(note.hz)+' Hz). Sing it back and use Check my pitch.';
+ }catch(e){$('chatStatus').textContent='Could not play the reference tone: '+(e.message||e);}
 }
-
+function estimatePitch(buffer,sampleRate){
+ let energy=0;for(let i=0;i<buffer.length;i++)energy+=buffer[i]*buffer[i];
+ if(Math.sqrt(energy/buffer.length)<0.012)return null;
+ const minLag=Math.floor(sampleRate/1000),maxLag=Math.min(Math.floor(sampleRate/75),buffer.length-2);
+ let bestLag=-1,bestCorr=0;
+ for(let lag=minLag;lag<=maxLag;lag++){
+  let corr=0,a=0,b=0;
+  for(let i=0;i<buffer.length-lag;i++){const x=buffer[i],y=buffer[i+lag];corr+=x*y;a+=x*x;b+=y*y;}
+  const normalized=corr/Math.sqrt((a*b)||1);
+  if(normalized>bestCorr){bestCorr=normalized;bestLag=lag;}
+ }
+ return bestLag>0&&bestCorr>0.55?sampleRate/bestLag:null;
+}
+function startPitchCheck(){
+ if(pitchCheckActive){stopPitchCheck();return;}
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;
+ if(!navigator.mediaDevices?.getUserMedia||!AudioCtx){$('chatStatus').textContent='Microphone pitch check is not supported. Open this page in Chrome over HTTPS.';return;}
+ navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(async stream=>{
+  if(pitchCheckActive){stream.getTracks().forEach(t=>t.stop());return;}
+  pitchCheckStream=stream;
+  if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
+  const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
+  const source=ctx.createMediaStreamSource(stream);pitchCheckAnalyser=ctx.createAnalyser();pitchCheckAnalyser.fftSize=4096;source.connect(pitchCheckAnalyser);
+  pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);pitchCheckActive=true;$('pitchCheck').textContent='■ Stop pitch check';
+  $('chatStatus').textContent='Listening to your voice. Sing '+currentVocalNote.name+' steadily for 2–3 seconds. Use headphones to avoid feedback.';
+  const tick=()=>{
+   if(!pitchCheckActive||!pitchCheckAnalyser)return;
+   pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);
+   const hz=estimatePitch(pitchCheckBuffer,ctx.sampleRate);
+   if(hz){
+    const midi=69+12*Math.log2(hz/440),nearest=Math.round(midi),target=440*Math.pow(2,(nearest-69)/12);
+    const noteNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+    const noteName=noteNames[(nearest%12+12)%12]+(Math.floor(nearest/12)-1);
+    const cents=Math.round(1200*Math.log2(hz/currentVocalNote.hz));
+    let feedback=Math.abs(cents)<=20?'On pitch!':cents>20?'A little sharp. Try singing lower.':'A little flat. Try singing higher.';
+    if(Math.abs(cents)<=20)feedback='Excellent — very close to '+currentVocalNote.name+'!';
+    $('chatStatus').textContent='Hearing '+noteName+' · '+Math.round(hz)+' Hz · '+feedback;
+   }else $('chatStatus').textContent='Listening… sing one steady note close to the microphone.';
+   pitchCheckFrame=requestAnimationFrame(tick);
+  };tick();
+ }).catch(e=>{$('chatStatus').textContent='Microphone permission/error: '+(e.message||e);stopPitchCheck();});
+}
+function stopPitchCheck(){
+ pitchCheckActive=false;if(pitchCheckFrame)cancelAnimationFrame(pitchCheckFrame);pitchCheckFrame=0;
+ try{pitchCheckStream?.getTracks().forEach(t=>t.stop())}catch{}
+ pitchCheckStream=null;pitchCheckAnalyser=null;pitchCheckBuffer=null;
+ const button=$('pitchCheck');if(button)button.textContent='🎤 Check my pitch';
+}
 function waitForVoices(synth,timeout=1200){return new Promise(resolve=>{const existing=synth.getVoices();if(existing.length)return resolve(existing);let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',changed);resolve(synth.getVoices()||[])};const changed=()=>finish();synth.addEventListener?.('voiceschanged',changed);setTimeout(finish,timeout);});}
 let ttsAudioContext=null,ttsMediaDestination=null,ttsStreamAttached=false,ttsCurrentSource=null,ttsCooldownUntil=0;
 async function prepareTtsPlayback(){
@@ -129,7 +195,11 @@ $('subject').addEventListener('change',()=>{refreshChatSession();$('chatStatus')
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
 $('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];if($('subject').value==='singing'||$('subject').value==='hindustani')playSampleNote();if(!chatSession){$('chatStatus').textContent='AI is not connected. Check Firebase AI Logic setup.';return;}try{$('chatStatus').textContent='Preparing your lesson in '+selectedLanguageName()+'…';const r=await chatSession.sendMessage('Teach my first short lesson. Use this outline as source material only; translate and teach it entirely in '+selectedLanguageName()+'. Do not copy the English wording. '+lastLesson+' Explain one step, then ask one simple question.');let txt=r.response.text().trim();txt=await localizeSpeechText(txt,selectedLanguageName(),$('voiceLang').value);lastLesson=txt;$('lessonText').textContent=txt;addMsg('Teacher',txt);read(txt); }catch(e){$('chatStatus').textContent='Lesson failed: '+(e.message||e);}};
-$('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);\n$('playSampleNote').onclick=playSampleNote;
+$('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
+$('playSampleNote').onclick=()=>playSampleNote(vocalNotes[0]);
+document.querySelectorAll('.vocal-note').forEach(button=>button.addEventListener('click',()=>{const note=vocalNotes.find(n=>n.name===button.dataset.note);if(note)playSampleNote(note);}));
+$('pitchCheck').onclick=startPitchCheck;
+window.addEventListener('beforeunload',stopPitchCheck);
 $('quiz').onclick=async()=>{const q={singing:'Why do we relax our shoulders before singing?',hindustani:'What is the first swara called?',carnatic:'Which swara comes after Ma?',guitar:'What are the guitar strings from thickest to thinnest?',bass:'What are the four standard bass strings?',keyboard:'Which white key is immediately to the left of two black keys?',harmonium:'Why should harmonium bellows move steadily?',drums:'What is the steady pulse in music called?',tabla:'Which tabla drum is usually played with the right hand?',violin:'Which is the highest open violin string?',flute:'Why is a steady air stream important?',theory:'Which note follows G in the repeating musical note names?',western:'How many different letter names are in the C major scale?',composition:'What is a musical motif?',songwriting:'What is the hook of a song?',production:'Why do we separate sounds onto tracks?',engineering:'What happens when an audio signal clips?'}[$('subject').value]||'What is one important beginner skill in this subject?';try{const localized=await localizeSpeechText(q,selectedLanguageName(),$('voiceLang').value);$('lessonText').textContent=localized;read(localized)}catch(e){$('chatStatus').textContent='Question translation failed: '+(e.message||e)}};
 async function sendQuestion(question,autoVoice=false){
  question=question.trim();if(!question)return;addMsg('You',question,'user');
