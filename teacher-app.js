@@ -75,7 +75,7 @@ function playSampleNote(note=currentVocalNote){
   // A synthetic vowel-coloured reference tone; it is not a human vocal recording.
   for(let harmonic=1;harmonic<=12;harmonic++){
    const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
-   osc.type='sawtooth';osc.frequency.setValueAtTime(note.hz*harmonic,start);
+   osc.type='sine';osc.frequency.setValueAtTime(note.hz*harmonic,start);
    filter.type='lowpass';filter.frequency.value=2600;filter.Q.value=0.5;
    const f=note.hz*harmonic;
    const formant=Math.exp(-Math.pow((f-750)/420,2))+0.55*Math.exp(-Math.pow((f-1250)/550,2))+0.18*Math.exp(-Math.pow((f-2300)/700,2));
@@ -108,17 +108,18 @@ function startPitchCheck(){
   if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
   const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
   const source=ctx.createMediaStreamSource(stream);pitchCheckAnalyser=ctx.createAnalyser();pitchCheckAnalyser.fftSize=4096;source.connect(pitchCheckAnalyser);
-  pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);pitchCheckActive=true;$('pitchCheck').textContent='■ Stop pitch check';
+  pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);pitchCheckActive=true;let lastPitchUpdate=0;$('pitchCheck').textContent='■ Stop pitch check';
   $('chatStatus').textContent='Listening to your voice. Sing '+currentVocalNote.name+' steadily for 2–3 seconds. Use headphones to avoid feedback.';
   const tick=()=>{
    if(!pitchCheckActive||!pitchCheckAnalyser)return;
-   pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);
+   if(performance.now()-lastPitchUpdate<120){pitchCheckFrame=requestAnimationFrame(tick);return;}
+   lastPitchUpdate=performance.now();pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);
    const hz=estimatePitch(pitchCheckBuffer,ctx.sampleRate);
    if(hz){
     const midi=69+12*Math.log2(hz/440),nearest=Math.round(midi),target=440*Math.pow(2,(nearest-69)/12);
     const noteNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
     const noteName=noteNames[(nearest%12+12)%12]+(Math.floor(nearest/12)-1);
-    const cents=Math.round(1200*Math.log2(hz/currentVocalNote.hz));
+    let cents=1200*Math.log2(hz/currentVocalNote.hz);while(cents>600)cents-=1200;while(cents< -600)cents+=1200;cents=Math.round(cents);
     let feedback=Math.abs(cents)<=20?'On pitch!':cents>20?'A little sharp. Try singing lower.':'A little flat. Try singing higher.';
     if(Math.abs(cents)<=20)feedback='Excellent — very close to '+currentVocalNote.name+'!';
     $('chatStatus').textContent='Hearing '+noteName+' · '+Math.round(hz)+' Hz · '+feedback;
