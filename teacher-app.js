@@ -32,6 +32,12 @@ async function checkStudentTrial(){
   gate.innerHTML='<h2 style="color:#f5c542;margin-top:0">'+heading+'</h2><p>'+message+'</p>'+(link?'<a class="btn primary" href="./account.html">Sign in / Create account</a>':'');
   if(!gate.isConnected)document.querySelector('main')?.insertBefore(gate,layout||config||null);
  };
+ onAuthStateChanged(auth,user=>{
+  if(!user&&trialAccess){
+   trialAccess=false;
+   lock('Sign in required','Please sign in again to use your AI Teacher trial.');
+  }
+ });
  try{
   const user=await new Promise(resolve=>{const unsub=onAuthStateChanged(auth,u=>{unsub();resolve(u)});});
   if(!user){lock('Sign in to start your free trial','Create a student account or sign in to begin your 3-day AI Teacher trial.');return;}
@@ -51,6 +57,10 @@ async function checkStudentTrial(){
   if(remaining<=0){lock('Your 3-day trial has expired.','Your 3-day trial has expired. Subscribe to continue.',false);return;}
   trialAccess=true;
   const hours=Math.ceil(remaining/3600000);
+  setTimeout(()=>{
+   trialAccess=false;
+   lock('Your 3-day trial has expired.','Your 3-day trial has expired. Subscribe to continue.',false);
+  },remaining);
   const note=document.createElement('p');
   note.className='small';
   note.style.cssText='color:#f5c542;text-align:center;margin:10px 0';
