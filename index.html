@@ -36,7 +36,7 @@ footer{border-color:#f5c54222}
 </style>
 </head>
 <body>
-<header><div class="wrap nav"><a class="brand" href="#"><span>MELODY MAGIC</span> AI MUSIC ACADEMY</a><nav class="links"><a href="#courses">Courses</a><a href="#how">How it works</a><a href="#ai">AI learning</a><a href="./student.html">Student Hub</a><a href="./account.html">Student Login</a><a href="classroom.html">Music Classroom</a><a href="instrument-lab.html">Instrument Lab</a></nav><a class="btn outline" href="./account.html">Student Login</a></div></header>
+<header><div class="wrap nav"><a class="brand" href="#"><span>MELODY MAGIC</span> AI MUSIC ACADEMY</a><nav class="links"><a href="#courses">Courses</a><a href="#how">How it works</a><a href="#ai">AI learning</a><a href="./student.html">Student Hub</a><a href="./account.html">Student Login</a><a href="classroom.html">Music Classroom</a><a href="instrument-lab.html">Instrument Lab</a></nav><a class="btn outline" href="./account.html" id="homeAuthButton">Student Login</a></div></header>
 <main>
 <section class="hero"><div class="wrap"><div class="eyebrow">WELCOME TO THE ROCKSTAR CLASSROOM</div><h1>LEARN MUSIC. <em>OWN THE STAGE.</em></h1><p>Train your voice. Master instruments. Build your sound. Learn music your way and unleash the performer inside you.</p><div class="actions"><a class="btn" href="#courses">Explore learning paths</a><button class="btn outline" id="tryHero">Try a sample lesson</button></div><div class="hero-note">VOCALS • GUITAR • KEYS • DRUMS • THEORY • STAGE ENERGY</div></div></section>
 <section class="section" id="courses"><div class="wrap"><div class="eyebrow">Choose your path</div><h2>Explore our courses</h2><p class="sub">Start with the subject you love. Each learning path is designed to take you from fundamentals towards confident performance.</p><div class="grid">
@@ -57,6 +57,18 @@ footer{border-color:#f5c54222}
 </main>
 <footer><div class="wrap">© <span id="year"></span> Melody Magic AI Music Academy <span style="float:right">A Melody Magic Music Studio initiative</span><div style="clear:both;padding-top:12px;display:flex;gap:16px;flex-wrap:wrap;font-size:13px"><a href="contact.html">Contact</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="refunds.html">Payments & Refunds</a></div></div></footer>
 <div class="modal" id="lessonModal" role="dialog" aria-modal="true" aria-labelledby="lessonTitle"><div class="dialog"><button class="close" id="closeModal" aria-label="Close">×</button><div class="eyebrow">Sample lesson • Vocal basics</div><h3 id="lessonTitle">Breathe before you sing</h3><p>Good singing begins with relaxed, steady breathing. Try this gentle beginner exercise.</p><div class="lessonbox"><b>Exercise 1 — steady breath</b><ol><li>Stand or sit comfortably and relax your shoulders.</li><li>Breathe in gently through your nose for 4 counts.</li><li>Release the air on a soft “sss” for 6 counts.</li><li>Rest, then repeat 3 times. Stop if you feel dizzy.</li></ol></div><div class="lessonbox"><b>Exercise 2 — pitch awareness</b><p>Hum a comfortable note gently. Listen to whether the sound stays steady. Do not strain or force a high note.</p><button class="btn outline" id="completeLesson">I practised this</button><p class="small" id="lessonFeedback" aria-live="polite"></p></div><p class="small">This is a sample lesson. A full lesson library and student accounts will be added in the next build stage.</p></div></div>
+<script type="module">
+import {auth,onAuthStateChanged,signOut} from './firebase.js';
+const authButton=document.getElementById('homeAuthButton');
+onAuthStateChanged(auth,user=>{
+ if(!authButton)return;
+ authButton.textContent=user?'Sign out':'Sign in';
+ authButton.href=user?'#':'./account.html';
+});
+authButton?.addEventListener('click',async event=>{
+ if(auth.currentUser){event.preventDefault();authButton.textContent='Signing out…';try{await signOut(auth);location.reload();}catch(error){authButton.textContent='Sign out';alert('Sign out failed: '+error.message);}}
+});
+</script>
 <script>
 const modal=document.getElementById('lessonModal');
 function openLesson(){modal.classList.add('open')}
