@@ -69,12 +69,19 @@ function selectedLanguageName(){
  return names[$('voiceLang').value]||'English';
 }
 async function localizeSpeechText(text,languageName,languageCode){
- if(languageCode==='en-US')return text;
- const script=languageCode==='hi-IN'?'Use Devanagari script.':languageCode==='mr-IN'?'Use Devanagari script.':languageCode==='ur-PK'?'Use Urdu script.':'Use the normal native writing system for '+languageName+'.';
- const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'You are a precise translator for a music-teaching app. Translate all supplied content into '+languageName+' only. '+script+' Do not leave English sentences untranslated. Keep necessary music terms in brackets only when there is no natural equivalent. Output only the translated text, with no explanation.'});
- const result=await translator.generateContent('Translate the following complete teacher reply into '+languageName+' ('+languageCode+'). Every sentence must be in '+languageName+'. '+script+' Preserve meaning and teaching tone. Return only the translation.\\n\\n'+String(text||''));
- const translated=result.response.text().trim();
+ const source=String(text||'').trim();
+ if(!source||languageCode==='en-US')return source;
+ const script=languageCode==='hi-IN'||languageCode==='mr-IN'?'Write entirely in Devanagari (देवनागरी), not English letters.':languageCode==='ur-PK'?'Write in Urdu script.':'Write in the normal native script used for '+languageName+'.';
+ const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'You are the language renderer for a music-teaching app. Your only task is to translate the complete input into '+languageName+' ('+languageCode+'). '+script+' Translate every sentence, instruction, greeting and question. Do not answer the content, summarize it, explain your translation, or leave English sentences behind. Keep only unavoidable music terms in English in parentheses. Return only the finished translation.',generationConfig:{maxOutputTokens:512,temperature:0.1}});
+ const request='Translate this entire teacher message into '+languageName+' ('+languageCode+'). '+script+' Preserve its full meaning and friendly teaching tone. Output only the translation.\\n\\n'+source;
+ let result=await translator.generateContent(request);
+ let translated=result.response.text().trim();
  if(!translated)throw new Error('Translation returned an empty reply for '+languageName+'.');
+ if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\\u0900-\\u097F]/.test(translated)){
+  result=await translator.generateContent(request+'\\nIMPORTANT: The previous output was not in Devanagari. This time the complete answer MUST be written in Devanagari script.');
+  translated=result.response.text().trim();
+ }
+ if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\\u0900-\\u097F]/.test(translated))throw new Error(languageName+' translation did not return Devanagari text. Please try again.');
  return translated;
 }
 let nativeSpeechRun=0;
