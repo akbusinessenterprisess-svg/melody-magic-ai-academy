@@ -4,5 +4,14 @@ service cloud.firestore {
     match /studentProgress/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+    // A student's trial can be created once and then cannot be reset or extended from the client.
+    match /userTrials/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['startedAt'])
+        && request.resource.data.startedAt == request.time;
+      allow update, delete: if false;
+    }
   }
 }
