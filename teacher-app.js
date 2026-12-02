@@ -117,12 +117,12 @@ const vocalNotes=[
  {name:'Ni',label:'B4',hz:493.88},{name:'Sa′',label:'C5',hz:523.25}
 ];
 let currentVocalNote=vocalNotes[0];
-function playSampleNote(note=currentVocalNote){
+async function playSampleNote(note=currentVocalNote){
  try{
   const AudioCtx=window.AudioContext||window.webkitAudioContext;
   if(!AudioCtx)throw new Error('Audio playback is not supported in this browser.');
   if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
-  const ctx=sampleNoteContext;if(ctx.state==='suspended')ctx.resume();
+  const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
   currentVocalNote=note;
   const start=ctx.currentTime+0.04,duration=1.8;
   const master=ctx.createGain();master.gain.setValueAtTime(0.0001,start);master.gain.exponentialRampToValueAtTime(0.16,start+0.12);master.gain.setTargetAtTime(0.0001,start+duration-0.25,0.16);master.connect(ctx.destination);
@@ -139,13 +139,13 @@ function playSampleNote(note=currentVocalNote){
   $('chatStatus').textContent='Reference tone: '+note.name+' ('+note.label+', '+Math.round(note.hz)+' Hz). Sing it back and use Check my pitch.';
  }catch(e){$('chatStatus').textContent='Could not play the reference tone: '+(e.message||e);}
 }
-function playSingingDemo(){
+async function playSingingDemo(){
  try{
   const AudioCtx=window.AudioContext||window.webkitAudioContext;
   if(!AudioCtx)throw new Error('Audio playback is not supported in this browser.');
   if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
   const ctx=sampleNoteContext;
-  if(ctx.state==='suspended')ctx.resume();
+  if(ctx.state==='suspended')await ctx.resume();
   const phrase=[261.63,293.66,329.63,349.23,392,349.23,329.63,293.66,261.63];
   const names=['Sa','Re','Ga','Ma','Pa','Ma','Ga','Re','Sa'];
   const start=ctx.currentTime+0.08,step=0.42,duration=0.39;
