@@ -139,6 +139,37 @@ function playSampleNote(note=currentVocalNote){
   $('chatStatus').textContent='Reference tone: '+note.name+' ('+note.label+', '+Math.round(note.hz)+' Hz). Sing it back and use Check my pitch.';
  }catch(e){$('chatStatus').textContent='Could not play the reference tone: '+(e.message||e);}
 }
+function playSingingDemo(){
+ try{
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx)throw new Error('Audio playback is not supported in this browser.');
+  if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
+  const ctx=sampleNoteContext;
+  if(ctx.state==='suspended')ctx.resume();
+  const phrase=[261.63,293.66,329.63,349.23,392,349.23,329.63,293.66,261.63];
+  const names=['Sa','Re','Ga','Ma','Pa','Ma','Ga','Re','Sa'];
+  const start=ctx.currentTime+0.08,step=0.42,duration=0.39;
+  phrase.forEach((hz,index)=>{
+   const noteStart=start+index*step;
+   const master=ctx.createGain();
+   master.gain.setValueAtTime(0.0001,noteStart);
+   master.gain.exponentialRampToValueAtTime(0.12,noteStart+0.045);
+   master.gain.setTargetAtTime(0.0001,noteStart+duration-0.07,0.035);
+   master.connect(ctx.destination);
+   for(let harmonic=1;harmonic<=10;harmonic++){
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+    osc.type='sine';osc.frequency.setValueAtTime(hz*harmonic,noteStart);
+    filter.type='lowpass';filter.frequency.value=2600;filter.Q.value=0.5;
+    const frequency=hz*harmonic;
+    const formant=Math.exp(-Math.pow((frequency-750)/420,2))+0.55*Math.exp(-Math.pow((frequency-1250)/550,2))+0.18*Math.exp(-Math.pow((frequency-2300)/700,2));
+    gain.gain.value=formant/(harmonic*1.7);
+    osc.connect(filter);filter.connect(gain);gain.connect(master);
+    osc.start(noteStart);osc.stop(noteStart+duration);
+   }
+  });
+  $('chatStatus').textContent='Teacher demo: Sa Re Ga Ma Pa Ma Ga Re Sa. This is a synthesized vocal-style tone, not a human voice. Sing it back, then check your pitch.';
+ }catch(e){$('chatStatus').textContent='Could not play singing demo: '+(e.message||e);}
+}
 function estimatePitch(buffer,sampleRate){
  let energy=0;for(let i=0;i<buffer.length;i++)energy+=buffer[i]*buffer[i];
  if(Math.sqrt(energy/buffer.length)<0.012)return null;
@@ -252,6 +283,7 @@ $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('femal
 $('begin').onclick=async()=>{lastLesson=lessons[$('subject').value];if($('subject').value==='singing'||$('subject').value==='hindustani')playSampleNote();if(!chatSession){$('chatStatus').textContent='AI is not connected. Check Firebase AI Logic setup.';return;}try{$('chatStatus').textContent='Preparing your lesson in '+selectedLanguageName()+'…';const r=await chatSession.sendMessage('Teach my first short lesson. Use this outline as source material only; translate and teach it entirely in '+selectedLanguageName()+'. Do not copy the English wording. '+lastLesson+' Explain one step, then ask one simple question.');let txt=r.response.text().trim();txt=await localizeSpeechText(txt,selectedLanguageName(),$('voiceLang').value);lastLesson=txt;$('lessonText').textContent=txt;addMsg('Teacher',txt);read(txt); }catch(e){$('chatStatus').textContent='Lesson failed: '+(e.message||e);}};
 $('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
 $('playSampleNote').onclick=()=>playSampleNote(vocalNotes[0]);
+$('playSingingDemo').onclick=playSingingDemo;
 document.querySelectorAll('.vocal-note').forEach(button=>button.addEventListener('click',()=>{const note=vocalNotes.find(n=>n.name===button.dataset.note);if(note)playSampleNote(note);}));
 $('pitchCheck').onclick=startPitchCheck;
 window.addEventListener('beforeunload',stopPitchCheck);
