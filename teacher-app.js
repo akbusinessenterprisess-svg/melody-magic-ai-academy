@@ -267,33 +267,51 @@ async function localizeSpeechText(text,languageName,languageCode){
  return String(text||'').trim();
 }
 
-let nativeSpeechRun=0,teacherAudioFallback=null;
+let nativeSpeechRun=0,lastSpokenText='';
 function read(text,onDone){
  const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
+ lastSpokenText=spoken;
  const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US';
- try{
-  if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)throw new Error('Built-in speech is not supported in this browser.');
-  window.speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(spoken);
-  utterance.lang=lang;utterance.rate=0.94;utterance.pitch=gender==='female'?1.08:0.92;
-  const voices=window.speechSynthesis.getVoices()||[];
-  const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
-  if(matching.length){
-   const genderHint=gender==='female'?/female|woman|zira|samantha|susan|karen|heera|veena/i:/male|man|david|mark|daniel/i;
-   utterance.voice=matching.find(v=>genderHint.test(v.name))||matching[0];
-  }
-  utterance.onstart=()=>{$('chatStatus').textContent='Teacher speaking…';$('visual')?.classList.add('talking');};
-  utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
-  utterance.onerror=(event)=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice playback failed ('+(event.error||'unknown')+'). Press Read lesson aloud.';onDone?.();};
-  $('chatStatus').textContent='Starting teacher voice…';
-  window.speechSynthesis.speak(utterance);
-  // Chrome can leave speech queued; resume it immediately if paused.
-  if(window.speechSynthesis.paused)window.speechSynthesis.resume();
- }catch(err){
-  console.error('Teacher speech failed:',err);
-  $('chatStatus').textContent='Teacher voice unavailable in this browser. Try Chrome device speech settings.';
-  onDone?.();
+ const synth=window.speechSynthesis;
+ if(!synth||!window.SpeechSynthesisUtterance){
+  $('chatStatus').textContent='Speech is unavailable in this browser. Use the latest Chrome version.';
+  onDone?.();return;
  }
+ synth.cancel();
+ const start=()=>{
+  if(run!==nativeSpeechRun)return;
+  try{
+   const utterance=new SpeechSynthesisUtterance(spoken);
+   const voices=synth.getVoices()||[];
+   const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
+   const genderHint=gender==='female'?/female|woman|zira|samantha|susan|karen|heera|veena|google हिन्दी/i:/male|man|david|mark|daniel|google हिन्दी/i;
+   const selected=matching.find(v=>genderHint.test(v.name))||matching.find(v=>v.default)||matching[0];
+   if(selected)utterance.voice=selected;
+   utterance.lang=lang;utterance.rate=0.90;utterance.pitch=1.0;utterance.volume=1;
+   utterance.onstart=()=>{$('chatStatus').textContent='Teacher speaking…';$('visual')?.classList.add('talking');};
+   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
+   utterance.onerror=event=>{
+    if(run!==nativeSpeechRun)return;
+    $('visual')?.classList.remove('talking');
+    $('chatStatus').textContent='Voice playback error: '+(event.error||'unknown')+'. Click Read latest reply aloud.';
+    onDone?.();
+   };
+   $('chatStatus').textContent='Starting teacher voice…';
+   synth.resume();synth.speak(utterance);
+   setTimeout(()=>{if(run===nativeSpeechRun&&synth.paused)synth.resume();},250);
+  }catch(err){
+   console.error('Teacher speech failed:',err);
+   $('chatStatus').textContent='Teacher voice failed: '+(err.message||String(err));
+   onDone?.();
+  }
+ };
+ // Chrome may return an empty voice list during the first page load.
+ if(!synth.getVoices().length){
+  let finished=false;
+  const ready=()=>{if(finished)return;finished=true;synth.removeEventListener?.('voiceschanged',ready);start();};
+  synth.addEventListener?.('voiceschanged',ready);
+  setTimeout(ready,1000);
+ }else start();
 }
 
 function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
@@ -309,7 +327,7 @@ function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$
 $('toggleTeacherVideo').onclick=()=>{const hidden=document.body.classList.toggle('teacher-video-hidden');$('toggleTeacherVideo').textContent=hidden?'Show teacher video':'Hide teacher video · keep audio';$('toggleTeacherVideo').setAttribute('aria-pressed',String(hidden));};
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
 $('begin').onclick=async()=>{const subject=$('subject').value;activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('vocalScale').style.display=(subject==='singing'||subject==='hindustani')?'flex':'none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();selectSwara(0,false);}await teachCurrentStep();};
-$('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
+$('readLesson').textContent='🔊 Read latest reply aloud';$('readLesson').onclick=()=>read(lastSpokenText||lastLesson||$('lessonText').textContent);
 $('repeatStep').onclick=()=>teachCurrentStep();
 $('previousStep').onclick=()=>{if(activeStep>0){activeStep--;teachCurrentStep();}};
 $('nextStep').onclick=()=>{if(activeStep<activeSteps.length-1){activeStep++;teachCurrentStep();}else{activeStep=0;teachCurrentStep();}};
