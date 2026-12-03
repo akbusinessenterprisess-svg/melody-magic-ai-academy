@@ -247,7 +247,7 @@ function selectedLanguageName(){
 async function localizeSpeechText(text,languageName,languageCode){
  const source=String(text||'').trim();
  if(!source)return source;
- const containsHindi=/[\\u0900-\\u097F]/.test(source);
+ const containsHindi=/[\u0900-\u097F]/.test(source);
  if(languageCode==='en-US'&&!containsHindi)return source;
  const script=languageCode==='en-US'?'Write entirely in natural English using Latin script. Do not leave Hindi words or Hindi sentences.':languageCode==='hi-IN'||languageCode==='mr-IN'?'Write entirely in Devanagari (देवनागरी), not English letters.':languageCode==='ur-PK'?'Write in Urdu script.':'Write in the normal native script used for '+languageName+'.';
  const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'You are the language renderer for a music-teaching app. Your only task is to translate the complete input into '+languageName+' ('+languageCode+'). '+script+' Translate every sentence, instruction, greeting and question. Do not answer the content, summarize it, explain your translation, or leave English sentences behind except unavoidable music terms. Return only the finished translation.',generationConfig:{maxOutputTokens:512,temperature:0.1}});
@@ -255,12 +255,12 @@ async function localizeSpeechText(text,languageName,languageCode){
  let result=await translator.generateContent(request);
  let translated=result.response.text().trim();
  if(!translated)throw new Error('Translation returned an empty reply for '+languageName+'.');
- if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\\u0900-\\u097F]/.test(translated)){
+ if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\u0900-\u097F]/.test(translated)){
   result=await translator.generateContent(request+'\\nIMPORTANT: The previous output was not in Devanagari. The complete answer MUST be written in Devanagari script.');
   translated=result.response.text().trim();
  }
- if(languageCode==='en-US'&&/[\\u0900-\\u097F]/.test(translated))throw new Error('English translation still contains Hindi script. Please retry.');
- if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\\u0900-\\u097F]/.test(translated))throw new Error(languageName+' translation did not return Devanagari text. Please try again.');
+ if(languageCode==='en-US'&&/[\u0900-\u097F]/.test(translated))throw new Error('English translation still contains Hindi script. Please retry.');
+ if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\u0900-\u097F]/.test(translated))throw new Error(languageName+' translation did not return Devanagari text. Please try again.');
  return translated;
 }
 let nativeSpeechRun=0,teacherAudioFallback=null;
