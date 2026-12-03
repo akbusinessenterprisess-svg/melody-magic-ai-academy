@@ -19,6 +19,20 @@ try{
 }
 if(firebaseModulesReady){
 const $=id=>document.getElementById(id);
+function setupMovableConversation(){
+ const stage=$('visual');if(!stage||$('conversationFloat'))return;
+ const panel=document.createElement('section');panel.id='conversationFloat';panel.className='conversation-float';
+ const handle=document.createElement('div');handle.className='conversation-drag-handle';handle.textContent='☰  Conversation · drag up or down';
+ const body=document.createElement('div');body.className='conversation-float-body';
+ panel.append(handle,body);stage.append(panel);
+ const chat=$('chat'),controls=$('voiceLang')?.closest('.controls'),form=$('chatForm'),status=$('chatStatus');
+ [chat,controls,form,status].forEach(node=>{if(node)body.append(node)});
+ let dragging=false,startY=0,startTop=0;
+ handle.addEventListener('pointerdown',e=>{dragging=true;startY=e.clientY;startTop=panel.offsetTop;handle.setPointerCapture?.(e.pointerId);e.preventDefault()});
+ handle.addEventListener('pointermove',e=>{if(!dragging)return;const max=Math.max(8,stage.clientHeight-panel.offsetHeight-8);panel.style.top=Math.max(8,Math.min(max,startTop+e.clientY-startY))+'px'});
+ const stop=()=>{dragging=false};handle.addEventListener('pointerup',stop);handle.addEventListener('pointercancel',stop);
+}
+setupMovableConversation();
 let trialAccess=false;
 async function checkStudentTrial(){
  const gate=document.createElement('section');
@@ -149,7 +163,7 @@ async function load3DTeacher(){
   status((gender==='female'?'Female':'Male')+' 3D teacher ready. Choose a lesson or start voice conversation.');
  }catch(e){avatar3d=null;container.innerHTML='<div style="padding:16px;color:#f5c542;text-align:center">3D teacher failed to load: '+(e.message||e)+'</div>';status('3D teacher error: '+(e.message||e));}
 }
-function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page plays calibrated electronic swara reference tones and can measure the student's steady microphone pitch against the selected swara. Never give automatic praise such as 'wow', 'nice', 'perfect', 'excellent sur' or 'correct' just because the student spoke or speech recognition returned words. Speech recognition does not detect musical pitch. Only comment on pitch when the app provides a measured pitch result. If no measurement is supplied, clearly say: 'I have not measured your sur yet; play the reference tone and use Sing & check pitch.' For Sargam, teach one swara at a time: show Sa Re Ga Ma Pa Dha Ni Sa′, identify the selected swara, state its target note and Hz, play its reference tone, ask the student to sing it back, and explain measured sharp/flat cents feedback. Do not claim perfect pitch or grade an entire phrase from a single-note measurement. Keep replies to 1-3 short spoken sentences.`}
+function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time in a natural spoken-teaching style: explain, demonstrate the action, pause for the student to try, then give specific feedback. Keep the warm, clear, encouraging Marathi teaching manner consistently across every subject, teacher gender and selected language. Avoid generic praise without evidence. Ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page plays calibrated electronic swara reference tones and can measure the student's steady microphone pitch against the selected swara. Never give automatic praise such as 'wow', 'nice', 'perfect', 'excellent sur' or 'correct' just because the student spoke or speech recognition returned words. Speech recognition does not detect musical pitch. Only comment on pitch when the app provides a measured pitch result. If no measurement is supplied, clearly say: 'I have not measured your sur yet; play the reference tone and use Sing & check pitch.' For Sargam, teach one swara at a time: show Sa Re Ga Ma Pa Dha Ni Sa′, identify the selected swara, state its target note and Hz, play its reference tone, ask the student to sing it back, and explain measured sharp/flat cents feedback. Do not claim perfect pitch or grade an entire phrase from a single-note measurement. Keep replies to 1-3 short spoken sentences.`}
 function status(msg){$('status').textContent=msg}
 let sampleNoteContext=null;
 let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
@@ -247,8 +261,9 @@ function selectedLanguageName(){
 async function localizeSpeechText(text,languageName,languageCode){
  const source=String(text||'').trim();
  if(!source)return source;
- const containsHindi=/[\u0900-\u097F]/.test(source);
- if(languageCode==='en-US'&&!containsHindi)return source;
+ const devanagari=/[\u0900-\u097F]/.test(source);
+ if(languageCode==='en-US'&&!devanagari)return source;
+ if((languageCode==='hi-IN'||languageCode==='mr-IN')&&devanagari)return source;
  const script=languageCode==='en-US'?'Write entirely in natural English using Latin script. Do not leave Hindi words or Hindi sentences.':languageCode==='hi-IN'||languageCode==='mr-IN'?'Write entirely in Devanagari (देवनागरी), not English letters.':languageCode==='ur-PK'?'Write in Urdu script.':'Write in the normal native script used for '+languageName+'.';
  const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'You are the language renderer for a music-teaching app. Your only task is to translate the complete input into '+languageName+' ('+languageCode+'). '+script+' Translate every sentence, instruction, greeting and question. Do not answer the content, summarize it, explain your translation, or leave English sentences behind except unavoidable music terms. Return only the finished translation.',generationConfig:{maxOutputTokens:512,temperature:0.1}});
  const request='Translate this entire teacher message into '+languageName+' ('+languageCode+'). '+script+' Preserve its full meaning and friendly teaching tone. Output only the translation.\\n\\n'+source;
@@ -266,7 +281,7 @@ async function localizeSpeechText(text,languageName,languageCode){
 let nativeSpeechRun=0,teacherAudioFallback=null;
 async function read(text,onDone){
  const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
- const run=++nativeSpeechRun,selectedLang=$('voiceLang')?.value||'en-US',lang=/[\u0900-\u097F]/.test(spoken)?'hi-IN':selectedLang,languageName=lang==='hi-IN'?'Hindi (हिन्दी)':selectedLanguageName();
+ const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US',languageName=selectedLanguageName();
  $('chatStatus').textContent='Preparing '+(gender==='female'?'female':'male')+' teacher voice…';
  $('visual')?.classList.remove('talking');
  try{
@@ -276,7 +291,7 @@ async function read(text,onDone){
    responseModalities:[ResponseModality.AUDIO],
    speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:lang}
   }});
-  const speechStyle=(gender==='female'?'Adult female teacher voice. ':'Adult male teacher voice, clearly masculine and warm. ')+(lang==='hi-IN'?'Speak fluent, natural native Indian Hindi with authentic Hindi pronunciation and Indian rhythm. Do not pronounce Hindi as English.':'Speak fluent, natural '+languageName+' with native pronunciation.');
+  const speechStyle=(gender==='female'?'Adult female teacher voice. ':'Adult male teacher voice, clearly masculine and warm. ')+'Speak fluent, natural '+languageName+' with native pronunciation, warm human teaching expression, clear pacing and natural pauses. Do not switch to Hindi unless Hindi is selected.';
   const result=await tts.generateContent(speechStyle+'\\n\\n'+spoken);if(run!==nativeSpeechRun)return;
   const parts=result.response?.candidates?.[0]?.content?.parts||[];
   const audioPart=parts.find(p=>p.inlineData?.data&&String(p.inlineData.mimeType||'').startsWith('audio/'));
@@ -305,7 +320,7 @@ function addMsg(who,text,cls=''){const div=document.createElement('div');div.cla
 function getConfig(){try{return JSON.parse(localStorage.getItem('mmacademy-firebase-config')||'{}')}catch{return {}}}
 function saveConfig(){const conf={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim(),storageBucket:$('storageBucket').value.trim(),messagingSenderId:$('messagingSenderId').value.trim()};if(!conf.apiKey||!conf.projectId||!conf.appId){status('Please enter apiKey, projectId and appId.');return false;}localStorage.setItem('mmacademy-firebase-config',JSON.stringify(conf));if(setupAI(conf)){status('Firebase config saved. AI teacher initialized.');return true;}return false}
 function setupAI(conf){try{if(!app)app=initializeApp(conf);if(!appCheck){try{appCheck=initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),isTokenAutoRefreshEnabled:true});}catch(checkError){console.error('App Check initialization failed:',checkError);throw new Error('App Check could not initialize: '+(checkError.message||checkError));}}ai=getAI(app,{backend:new GoogleAIBackend()});refreshChatSession();return true;}catch(e){ai=null;chatModel=null;chatSession=null;window.__mmAiInitError=e;status('AI connection setup failed: '+(e.message||e));return false;}}
-function refreshChatSession(){if(!ai)return;chatModel=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:teacherPrompt()+' STRICT LANGUAGE LOCK: reply only in '+$('voiceLang').selectedOptions[0].text+'. Never reply in Hindi unless Hindi is selected; never switch based on student language. Keep every answer concise: usually 1–3 short spoken sentences, then one simple follow-up question. Never answer in English when another language is selected.',generationConfig:{maxOutputTokens:180,temperature:0.4}});chatSession=chatModel.startChat();}
+function refreshChatSession(){if(!ai)return;chatModel=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:teacherPrompt()+' STRICT LANGUAGE LOCK: reply only in '+$('voiceLang').selectedOptions[0].text+'. Never reply in Hindi unless Hindi is selected; never switch based on student language. Keep every answer concise: usually 1–3 short spoken sentences, then one simple follow-up question. Never answer in English when another language is selected.',generationConfig:{maxOutputTokens:120,temperature:0.35}});chatSession=chatModel.startChat();}
 const saved=getConfig();const conf=saved.apiKey?saved:DEFAULT_FIREBASE_CONFIG;for(const k of Object.keys(conf))if($(k))$(k).value=conf[k]||'';const aiReady=setupAI(conf);load3DTeacher();if(aiReady){status('Firebase AI connection initialized. Choose a lesson or start voice conversation.');$('chatStatus').textContent='AI connected. Choose a subject and start voice conversation.';}else{$('chatStatus').textContent='AI setup failed: '+(window.__mmAiInitError?.message||'Check Firebase App Check settings and web app configuration.');}
 $('saveConfig').onclick=saveConfig;$('clearConfig').onclick=()=>{localStorage.removeItem('mmacademy-firebase-config');location.reload()};
 $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher language set to '+$('voiceLang').selectedOptions[0].text+'. Start a new conversation for the change to apply.';});
