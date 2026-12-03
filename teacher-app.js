@@ -263,7 +263,7 @@ async function localizeSpeechText(text,languageName,languageCode){
 let nativeSpeechRun=0,teacherAudioFallback=null;
 async function read(text,onDone){
  const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
- const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US',languageName=selectedLanguageName();
+ const run=++nativeSpeechRun,selectedLang=$('voiceLang')?.value||'en-US',lang=/[\u0900-\u097F]/.test(spoken)?'hi-IN':selectedLang,languageName=lang==='hi-IN'?'Hindi (हिन्दी)':selectedLanguageName();
  $('chatStatus').textContent='Preparing '+(gender==='female'?'female':'male')+' teacher voice…';
  $('visual')?.classList.remove('talking');
  try{
@@ -273,7 +273,8 @@ async function read(text,onDone){
    responseModalities:[ResponseModality.AUDIO],
    speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:lang}
   }});
-  const result=await tts.generateContent(spoken);if(run!==nativeSpeechRun)return;
+  const speechStyle=(gender==='female'?'Adult female teacher voice. ':'Adult male teacher voice, clearly masculine and warm. ')+(lang==='hi-IN'?'Speak fluent, natural native Indian Hindi with authentic Hindi pronunciation and Indian rhythm. Do not pronounce Hindi as English.':'Speak fluent, natural '+languageName+' with native pronunciation.');
+  const result=await tts.generateContent([{type:'text',text:spoken,speechMetadata:{style:speechStyle}}]);if(run!==nativeSpeechRun)return;
   const parts=result.response?.candidates?.[0]?.content?.parts||[];
   const audioPart=parts.find(p=>p.inlineData?.data&&String(p.inlineData.mimeType||'').startsWith('audio/'));
   if(!audioPart)throw new Error('The speech service returned no audio.');
@@ -342,10 +343,10 @@ $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus
 function startListening(){if(!voiceMode||voiceProcessing)return;SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SpeechRecognitionCtor){voiceMode=false;$('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation is not supported in this browser. Try Chrome.';return;}try{speechRec=new SpeechRecognitionCtor();speechRec.lang=$('voiceLang').value;speechRec.interimResults=false;speechRec.continuous=false;speechRec.maxAlternatives=1;speechRec.onstart=()=>{$('chatStatus').textContent='Listening… speak naturally.'};speechRec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';if(spoken){voiceProcessing=true;sendQuestion(spoken,true)}};speechRec.onerror=e=>{if(voiceMode&&e.error!=='no-speech')$('chatStatus').textContent='Microphone: '+e.error};speechRec.onend=()=>{speechRec=null;if(voiceMode&&!voiceProcessing)setTimeout(()=>startListening(),350)};speechRec.start()}catch(e){speechRec=null;if(voiceMode)setTimeout(()=>startListening(),800)}}function createLiveTeacherModel(){
  return getLiveGenerativeModel(ai,{
   model:'gemini-3.1-flash-live-preview',
-  systemInstruction:teacherPrompt()+' Speak naturally and conversationally. Teach interactively by voice, one small idea at a time. Listen to the student, respond to what they actually say, ask short follow-up questions, and use the language selected in the Conversation language menu, Never adapt or switch languages based on student speech; obey the selected language only. Do not ask the student to type or press Send. For singing, use gentle and safe vocal guidance.',
+  systemInstruction:teacherPrompt()+' Speak naturally and conversationally. The spoken language MUST match the selected Conversation language. For Hindi, speak fluent native Indian Hindi with accurate Hindi pronunciation and natural Indian rhythm; never use English pronunciation for Hindi words. Keep the selected speaker identity: '+(gender==='female'?'adult female voice':'adult male voice')+'. Teach interactively, listen and respond to the student, and ask short follow-up questions. Do not ask the student to type or press Send. For singing, use gentle and safe vocal guidance.',
   generationConfig:{
    responseModalities:[ResponseModality.AUDIO],
-   speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:gender==='female'?'Aoede':'Puck'}}},
+   speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:gender==='female'?'Aoede':'Charon'}},languageCode:$('voiceLang')?.value||'en-US'},
    inputAudioTranscription:{},
    outputAudioTranscription:{}
   }
