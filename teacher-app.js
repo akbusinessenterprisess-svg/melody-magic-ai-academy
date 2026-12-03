@@ -277,7 +277,7 @@ async function read(text,onDone){
    speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:lang}
   }});
   const speechStyle=(gender==='female'?'Adult female teacher voice. ':'Adult male teacher voice, clearly masculine and warm. ')+(lang==='hi-IN'?'Speak fluent, natural native Indian Hindi with authentic Hindi pronunciation and Indian rhythm. Do not pronounce Hindi as English.':'Speak fluent, natural '+languageName+' with native pronunciation.');
-  const result=await tts.generateContent([{type:'text',text:spoken,speechMetadata:{style:speechStyle}}]);if(run!==nativeSpeechRun)return;
+  const result=await tts.generateContent(speechStyle+'\\n\\n'+spoken);if(run!==nativeSpeechRun)return;
   const parts=result.response?.candidates?.[0]?.content?.parts||[];
   const audioPart=parts.find(p=>p.inlineData?.data&&String(p.inlineData.mimeType||'').startsWith('audio/'));
   if(!audioPart)throw new Error('The speech service returned no audio.');
