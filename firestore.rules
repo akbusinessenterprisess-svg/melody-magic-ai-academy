@@ -1,17 +1,42 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /studentProgress/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function signedInAs(userId) {
+      return request.auth != null && request.auth.uid == userId;
     }
-    // A student's trial can be created once and then cannot be reset or extended from the client.
+
+    // Student learning progress: only the owner can access their own progress.
+    // Entitlement and trial fields are deliberately not accepted here.
+    match /studentProgress/{userId} {
+      allow read: if signedInAs(userId);
+      allow create, update: if signedInAs(userId)
+        && request.resource.data.keys().hasOnly([
+          'xp', 'passed', 'practiceDate', 'practiceChecks',
+          'dailyMission', 'classroomProgress', 'displayName',
+          'email', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Created once on the first authenticated visit. Students cannot reset it.
     match /userTrials/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null
-        && request.auth.uid == userId
+      allow read: if signedInAs(userId);
+      allow create: if signedInAs(userId)
         && request.resource.data.keys().hasOnly(['startedAt'])
         && request.resource.data.startedAt == request.time;
       allow update, delete: if false;
+    }
+
+    // Subscription records are read-only to students. Only trusted admin tooling
+    // or the Firebase Console (project owner) should create/update these records.
+    match /subscriptions/{userId} {
+      allow read: if signedInAs(userId);
+      allow write: if false;
+    }
+
+    // Default deny for every other collection.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
