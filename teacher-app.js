@@ -268,13 +268,40 @@ async function localizeSpeechText(text,languageName,languageCode){
 }
 
 let nativeSpeechRun=0,lastSpokenText='';
-function read(text,onDone){
- const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
- lastSpokenText=spoken;
- const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US';
+const teacherAudioCache=new Map();
+async function makeTeacherAudio(spoken,lang,voice){
+ const cacheKey=lang+'|'+voice+'|'+spoken;
+ if(teacherAudioCache.has(cacheKey))return teacherAudioCache.get(cacheKey);
+ if(!ai)throw new Error('AI speech is not initialized.');
+ const tts=getGenerativeModel(ai,{
+  model:'gemini-3.8-flash-lite-tts',
+  generationConfig:{
+   responseModalities:[ResponseModality.AUDIO],
+   speechConfig:{
+    voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}},
+    languageCode:lang
+   }
+  }
+ });
+ const result=await tts.generateContent([{
+  type:'text',
+  text:spoken,
+  speechMetadata:{style:'Warm, patient, natural music teacher. Clear pronunciation, friendly and expressive, moderate pace.'}
+ }]);
+ const parts=result.response.inlineDataParts();
+ const part=parts?.find(p=>String(p.mimeType||'').startsWith('audio/'))||parts?.[0];
+ const base64=part?.inlineData?.data||part?.data;
+ if(!base64)throw new Error('The speech service returned no audio.');
+ const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+ const blob=new Blob([bytes],{type:part.mimeType||'audio/wav'});
+ teacherAudioCache.set(cacheKey,blob);
+ if(teacherAudioCache.size>30)teacherAudioCache.delete(teacherAudioCache.keys().next().value);
+ return blob;
+}
+function speakWithDeviceVoice(spoken,lang,run,onDone){
  const synth=window.speechSynthesis;
  if(!synth||!window.SpeechSynthesisUtterance){
-  $('chatStatus').textContent='Speech is unavailable in this browser. Use the latest Chrome version.';
+  $('chatStatus').textContent='Speech is unavailable in this browser.';
   onDone?.();return;
  }
  synth.cancel();
@@ -284,44 +311,55 @@ function read(text,onDone){
    const utterance=new SpeechSynthesisUtterance(spoken);
    const voices=synth.getVoices()||[];
    const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
-   const femaleVoiceName=/\b(female|woman|zira|samantha|susan|karen|heera|veena|kalpana|hazel|aria|jenny|sara|eva|google हिन्दी female)\b/i;
-   const maleVoiceName=/\b(male|man|david|mark|daniel|guy|james|richard|george|aaron|hemant|madhur|ravi|prabhat|google हिन्दी male)\b/i;
+   const femaleVoiceName=/\\b(female|woman|zira|samantha|susan|karen|heera|veena|kalpana|hazel|aria|jenny|sara|eva)\\b/i;
+   const maleVoiceName=/\\b(male|man|david|mark|daniel|guy|james|richard|george|aaron|hemant|madhur|ravi|prabhat)\\b/i;
    const pool=matching.length?matching:voices;
    let selected=gender==='male'
     ?pool.find(v=>maleVoiceName.test(v.name)&&!femaleVoiceName.test(v.name))
     :pool.find(v=>femaleVoiceName.test(v.name));
    if(!selected&&gender==='male')selected=pool.find(v=>!femaleVoiceName.test(v.name)&&!/(female|woman)/i.test(v.name));
-   if(!selected&&gender==='female')selected=pool.find(v=>femaleVoiceName.test(v.name));
-   if(!selected){
-    $('chatStatus').textContent='No '+gender+' voice is installed for '+lang+'. Install a matching '+gender+' voice in Windows Settings > Time & language > Speech.';
-    onDone?.();return;
-   }
-   utterance.voice=selected;
-   utterance.lang=lang;utterance.rate=0.90;utterance.pitch=1.0;utterance.volume=1;
-   utterance.onstart=()=>{$('chatStatus').textContent='Teacher speaking…';$('visual')?.classList.add('talking');};
-   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
-   utterance.onerror=event=>{
-    if(run!==nativeSpeechRun)return;
-    $('visual')?.classList.remove('talking');
-    $('chatStatus').textContent='Voice playback error: '+(event.error||'unknown')+'. Click Read latest reply aloud.';
-    onDone?.();
-   };
-   $('chatStatus').textContent='Starting teacher voice…';
+   if(!selected){$('chatStatus').textContent='No matching '+gender+' device voice is installed for '+lang+'.';onDone?.();return;}
+   utterance.voice=selected;utterance.lang=lang;utterance.rate=.9;utterance.pitch=1;utterance.volume=1;
+   utterance.onstart=()=>{$('chatStatus').textContent='Teacher speaking · device voice (3D lip-sync unavailable)';};
+   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
+   utterance.onerror=e=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Device voice error: '+(e.error||'unknown');onDone?.();};
    synth.resume();synth.speak(utterance);
    setTimeout(()=>{if(run===nativeSpeechRun&&synth.paused)synth.resume();},250);
-  }catch(err){
-   console.error('Teacher speech failed:',err);
-   $('chatStatus').textContent='Teacher voice failed: '+(err.message||String(err));
-   onDone?.();
-  }
+  }catch(e){$('chatStatus').textContent='Device voice failed: '+(e.message||e);onDone?.();}
  };
- // Chrome may return an empty voice list during the first page load.
  if(!synth.getVoices().length){
-  let finished=false;
-  const ready=()=>{if(finished)return;finished=true;synth.removeEventListener?.('voiceschanged',ready);start();};
-  synth.addEventListener?.('voiceschanged',ready);
-  setTimeout(ready,1000);
+  let done=false;const ready=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',ready);start();};
+  synth.addEventListener?.('voiceschanged',ready);setTimeout(ready,1000);
  }else start();
+}
+async function read(text,onDone){
+ const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
+ lastSpokenText=spoken;
+ const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US';
+ window.speechSynthesis?.cancel();
+ try{avatar3d?.stopSpeaking?.();}catch{}
+ if(!avatar3d){
+  $('chatStatus').textContent='Loading 3D teacher before speech…';
+  speakWithDeviceVoice(spoken,lang,run,onDone);return;
+ }
+ $('chatStatus').textContent='Preparing teacher voice and lip-sync…';
+ try{
+  const voice=gender==='female'?'Aoede':'Charon';
+  const audio=await makeTeacherAudio(spoken,lang,voice);
+  if(run!==nativeSpeechRun)return;
+  await avatar3d.speak(audio);
+  if(run!==nativeSpeechRun)return;
+  $('chatStatus').textContent='Teacher finished speaking.';
+  onDone?.();
+ }catch(error){
+  if(run!==nativeSpeechRun)return;
+  console.warn('Avatar TTS unavailable; using device voice:',error);
+  const message=String(error?.message||error);
+  $('chatStatus').textContent=/429|quota|RESOURCE_EXHAUSTED/i.test(message)
+   ?'AI voice quota reached. Using device voice; 3D lip-sync needs AI audio.'
+   :'AI voice unavailable. Using device voice; 3D lip-sync needs AI audio.';
+  speakWithDeviceVoice(spoken,lang,run,onDone);
+ }
 }
 
 function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
