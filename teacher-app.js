@@ -255,18 +255,83 @@ function estimatePitch(buffer,sampleRate){
  for(let lag=minLag;lag<=maxLag;lag++){let corr=0,a=0,b=0;for(let i=0;i<buffer.length-lag;i++){const x=buffer[i],y=buffer[i+lag];corr+=x*y;a+=x*x;b+=y*y;}const c=corr/Math.sqrt((a*b)||1);if(c>bestCorr){bestCorr=c;bestLag=lag;}}
  return bestLag>0&&bestCorr>.58?sampleRate/bestLag:null;
 }
+let guidedSargamFlow=[],guidedSargamIndex=0,guidedSargamActive=false;
+function buildGuidedSargamFlow(){
+ const flow=[];
+ [0,1,2,3,4,5,6,7].forEach(i=>flow.push({phase:'Individual swara',index:i,sequence:'Swaras'}));
+ [0,1,2,3,4,5,6,7].forEach(i=>flow.push({phase:'Aaroh',index:i,sequence:'Aaroh'}));
+ [7,6,5,4,3,2,1,0].forEach(i=>flow.push({phase:'Avroh',index:i,sequence:'Avroh'}));
+ alankarPatterns.slice(0,4).forEach((pattern,p)=>pattern.forEach(i=>flow.push({phase:'Alankar '+(p+1),index:i,sequence:'Alankar '+(p+1)})));
+ return flow;
+}
+function showGuidedSargamStep(){
+ if(!guidedSargamActive||guidedSargamIndex>=guidedSargamFlow.length){guidedSargamActive=false;$('sargamText').textContent='Excellent work. You have completed this guided Sargam lesson. Ask your teacher to begin the next lesson.';$('targetReadout').textContent='Lesson completed';$('playTarget').textContent='▶ Play';$('pitchCheck').disabled=true;return;}
+ const step=guidedSargamFlow[guidedSargamIndex];selectSwara(step.index,false);
+ const note=currentVocalNote;
+ $('targetReadout').textContent=step.phase+' · '+swaraHindi[step.index]+' ('+note.name+') · '+note.label+' · '+note.hz.toFixed(1)+' Hz';
+ $('sargamText').textContent='Step '+(guidedSargamIndex+1)+' of '+guidedSargamFlow.length+' · '+step.phase+'. Listen to the note, press Play, then sing it steadily.';
+ $('playTarget').textContent='▶ Play '+note.name;
+ $('pitchCheck').textContent='🎤 Sing '+note.name;
+ $('pitchCheck').disabled=false;
+ $('pitchResult').textContent='First listen to '+note.name+'. Then sing the same note for about 2 seconds.';
+ $('pitchMeterFill').style.width='0%';
+}
+async function startGuidedSargam(){
+ guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamActive=true;
+ $('swaraGrid').style.display='none';
+ $('playScale').parentElement.style.display='none';
+ $('saScale').parentElement.style.display='none';
+ $('playAaroh').parentElement.style.display='none';
+ $('alankarSelect').parentElement.style.display='none';
+ $('teacherSwara').style.display='none';
+ $('sargamText').style.display='block';
+ $('playTarget').style.display='inline-flex';
+ $('pitchCheck').style.display='inline-flex';
+ $('pitchCheck').disabled=false;
+ showGuidedSargamStep();
+ await speakGuidedSargam('Begin with Sa. Ask the student to press the visible Play Sa button, listen carefully, and then sing only Sa steadily for two seconds. Do not mention any other swara yet.');
+}
+async function speakGuidedSargam(instruction){
+ const fallback='Listen to the reference note. Press Play, then sing only this note steadily for two seconds.';
+ if(!chatSession){$('lessonText').textContent=fallback;read(fallback);return;}
+ try{
+  const result=await chatSession.sendMessage('You are conducting a strict one-note-at-a-time Hindustani singing lesson in '+selectedLanguageName()+'. '+instruction+' Only refer to the single note currently shown on screen. Tell the student to use the visible Play button, then sing that same note. Do not list other notes or give multiple exercises. Keep it to 1 or 2 short spoken sentences.');
+  const reply=await localizeSpeechText(result.response.text().trim(),selectedLanguageName(),$('voiceLang').value);
+  $('lessonText').textContent=reply;addMsg('Teacher',reply);lastLesson=reply;read(reply);
+ }catch(e){$('lessonText').textContent=fallback;read(fallback);}
+}
+async function guidedPitchResult(cents,hz){
+ const step=guidedSargamFlow[guidedSargamIndex];if(!step||!guidedSargamActive)return;
+ const note=currentVocalNote,abs=Math.abs(cents),passed=abs<=35;
+ $('pitchMeterFill').style.width=Math.max(0,Math.min(100,100-abs/3))+'%';
+ $('pitchMeterFill').style.background=passed?'#36c98f':abs<=60?'#f5c542':'#e06a54';
+ const feedback=passed?'Good work. Your measured pitch is close to the reference.':cents>0?'Your note is a little sharp. Relax and bring it slightly lower, then try again.':'Your note is a little flat. Bring it slightly higher, then try again.';
+ $('pitchResult').textContent='Measured '+hz.toFixed(1)+' Hz · '+(cents>0?'+':'')+cents+' cents. '+feedback;
+ if(passed){
+  guidedSargamIndex++;
+  const next=guidedSargamFlow[guidedSargamIndex];
+  const message=next?'Good. You matched '+note.name+'. Now let us practise the next note.':'Good work. You have completed the guided practice.';
+  await speakGuidedSargam(message+(next?' Ask the student to press Play '+swaraNames[next.index]+' and sing only that note.':' Congratulate the student briefly.'));
+  showGuidedSargamStep();
+ }else{
+  await speakGuidedSargam(feedback+' Ask the student to press Play '+note.name+' again and repeat only this note. Do not move to the next note until the pitch is close.');
+ }
+}
 function startPitchCheck(){
  if(pitchCheckActive){stopPitchCheck();return}
  const C=window.AudioContext||window.webkitAudioContext;if(!navigator.mediaDevices?.getUserMedia||!C){$('chatStatus').textContent='Pitch analysis needs Chrome on HTTPS and microphone permission.';return}
  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}}).then(async stream=>{
   if(pitchCheckActive){stream.getTracks().forEach(t=>t.stop());return}
   pitchCheckStream=stream;if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  const source=ctx.createMediaStreamSource(stream);pitchCheckAnalyser=ctx.createAnalyser();pitchCheckAnalyser.fftSize=8192;pitchCheckAnalyser.smoothingTimeConstant=.15;source.connect(pitchCheckAnalyser);pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);pitchCheckActive=true;$('pitchCheck').textContent='■ Stop pitch check';$('pitchResult').textContent='Listening. Sing '+currentVocalNote.name+' steadily for 2 seconds. Use headphones to prevent the speaker tone entering the microphone.';
-  let last=0;
-  const tick=()=>{if(!pitchCheckActive||!pitchCheckAnalyser)return;if(performance.now()-last<120){pitchCheckFrame=requestAnimationFrame(tick);return}last=performance.now();pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);const hz=estimatePitch(pitchCheckBuffer,ctx.sampleRate);
-   if(hz){let cents=Math.round(1200*Math.log2(hz/currentVocalNote.hz));while(cents>600)cents-=1200;while(cents< -600)cents+=1200;const abs=Math.abs(cents);const detectedMidi=Math.round(69+12*Math.log2(hz/440));const detectedName=noteLabel(detectedMidi);let msg=abs<=15?'Measured within 15 cents: in tune with this reference.':cents>0?'Measured sharp by '+cents+' cents. Relax and bring the pitch slightly down.':'Measured flat by '+Math.abs(cents)+' cents. Bring the pitch slightly up.';$('pitchResult').textContent='Detected '+detectedName+' · '+hz.toFixed(1)+' Hz | Target '+currentVocalNote.name+' ('+currentVocalNote.label+') · '+currentVocalNote.hz.toFixed(1)+' Hz | '+(cents>0?'+':'')+cents+' cents. '+msg;$('pitchMeterFill').style.width=Math.max(0,Math.min(100,100-abs/3))+'%';$('pitchMeterFill').style.background=abs<=15?'#36c98f':abs<=50?'#f5c542':'#e06a54';}
-   else{$('pitchResult').textContent='No stable pitch detected yet. Sing one steady vowel (aa) for 2 seconds, close to the microphone. This is not a voice-quality or full-song grade.';$('pitchMeterFill').style.width='0%'}
-   pitchCheckFrame=requestAnimationFrame(tick);
+  const source=ctx.createMediaStreamSource(stream);pitchCheckAnalyser=ctx.createAnalyser();pitchCheckAnalyser.fftSize=8192;pitchCheckAnalyser.smoothingTimeConstant=.15;source.connect(pitchCheckAnalyser);pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);pitchCheckActive=true;$('pitchCheck').textContent='Listening… sing now';$('pitchResult').textContent='Listening for your note. Hold it steadily for 2 seconds.';
+  const samples=[];const started=performance.now();let last=0;
+  const tick=()=>{if(!pitchCheckActive||!pitchCheckAnalyser)return;const now=performance.now();if(now-last>=120){last=now;pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);const hz=estimatePitch(pitchCheckBuffer,ctx.sampleRate);if(hz)samples.push(hz);}
+   if(now-started<2200){pitchCheckFrame=requestAnimationFrame(tick);return;}
+   const valid=samples.filter(v=>v>=65&&v<=1100);
+   stopPitchCheck();
+   if(valid.length<3){$('pitchResult').textContent='I could not detect a steady note. Please use headphones, press Play, and sing the note clearly again.';$('pitchMeterFill').style.width='0%';return;}
+   valid.sort((a,b)=>a-b);const hz=valid[Math.floor(valid.length/2)];let cents=Math.round(1200*Math.log2(hz/currentVocalNote.hz));while(cents>600)cents-=1200;while(cents< -600)cents+=1200;
+   if(guidedSargamActive)guidedPitchResult(cents,hz);else{$('pitchResult').textContent='Measured '+hz.toFixed(1)+' Hz · '+(cents>0?'+':'')+cents+' cents from target.';}
   };tick();
  }).catch(e=>{$('pitchResult').textContent='Microphone error: '+e.message;stopPitchCheck()});
 }
@@ -398,7 +463,7 @@ $('subject').addEventListener('change',()=>{refreshChatSession();activeSteps=[];
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('toggleTeacherVideo').onclick=()=>{const hidden=document.body.classList.toggle('teacher-video-hidden');$('toggleTeacherVideo').textContent=hidden?'Show teacher video':'Hide teacher video · keep audio';$('toggleTeacherVideo').setAttribute('aria-pressed',String(hidden));};
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
-$('begin').onclick=async()=>{const subject=$('subject').value;activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('vocalScale').style.display=(subject==='singing'||subject==='hindustani')?'flex':'none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();selectSwara(0,false);}await teachCurrentStep();};
+$('begin').onclick=async()=>{const subject=$('subject').value;activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display='none';document.getElementById('vocalScale').style.display='none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();await startGuidedSargam();return;}await teachCurrentStep();};
 $('readLesson').textContent='🔊 Read latest reply aloud';$('readLesson').onclick=()=>read(lastSpokenText||lastLesson||$('lessonText').textContent);
 $('repeatStep').onclick=()=>teachCurrentStep();
 $('previousStep').onclick=()=>{if(activeStep>0){activeStep--;teachCurrentStep();}};
