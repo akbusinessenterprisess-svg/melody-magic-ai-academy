@@ -20,9 +20,9 @@ The AI Teacher uses Firebase AI Logic with Gemini 3.8 Flash for text lessons and
 - Privacy, Terms, Payments & Refunds, and Contact pages are linked from the home page.
 
 ## Commercial launch status (important)
-This repository is a learning-site prototype, not yet a complete paid academy. There is no payment gateway or paid-enrolment entitlement flow. Do not collect course payments through this site until a payment provider, server-side payment verification, refund process, and protected course access have been implemented and tested.
+This is still a prototype for commercial access. The 3-day demo starts on first successful sign-in. Student learning pages use a shared browser access check and Firestore subscription records that students cannot edit. Manual plan enquiries are linked to WhatsApp; there is not yet a payment gateway or automatic payment verification. Static HTML lesson files are not strong content protection because a technically skilled visitor can bypass a browser-only gate. Before commercial launch, serve paid lesson content through a trusted backend and implement payment verification plus admin activation.
 
-The AI Teacher now includes a Gemini Live audio path and a browser speech-recognition fallback. Firebase's Live API SDK integration is Preview, and a connection can be limited to about 10 minutes; audio-only session context is limited to about 15 minutes. The CSS avatar does not yet lip-sync to the generated Live audio. Do not advertise a fully working real-time human video instructor or automatic performance grading until those features have been implemented and tested end to end.
+The AI Teacher uses Firebase AI Logic and Gemini Live preview features. Availability, quotas and billing depend on the Firebase and Google AI project settings. The teacher can speak and provide synthetic note references; do not advertise generated human singing or automatic performance grading unless separately implemented and tested.
 
 ## Before accepting commercial students
 1. Move the commercial deployment from GitHub Pages to a host whose terms allow commercial business use (for example Firebase Hosting or another suitable provider); retain GitHub as source control.
