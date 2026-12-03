@@ -153,6 +153,18 @@ let sampleNoteContext=null;
 let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
 const swaraNames=['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'];
 const swaraHindi=['सा','रे','ग','म','प','ध','नि','सा′'];
+const alankarPatterns=[
+ [0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],
+ [0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],
+ [0,1,2,1,2,3,2,3,4,3,4,5,4,5,6,5,6,7],
+ [0,1,2,3,1,2,3,4,2,3,4,5,3,4,5,6,4,5,6,7],
+ [0,1,0,1,2,3,2,3,4,5,4,5,6,7,6,7],
+ [0,2,1,3,2,4,3,5,4,6,5,7],
+ [0,1,2,2,1,0,1,2,3,3,2,1,2,3,4,4,3,2],
+ [0,1,2,3,3,2,1,0,1,2,3,4,4,3,2,1],
+ [0,2,1,3,2,4,3,5,4,6,5,7,7,5,6,4,5,3,4,2,3,1,2,0],
+ [0,1,3,2,4,3,5,4,6,5,7,6,7,5,6,4,5,3,4,2,3,1,2,0]
+];
 const sargamOffsets=[0,2,4,5,7,9,11,12];
 let currentSwaraIndex=0,currentVocalNote={name:'Sa',label:'C♯4',hz:277.18,midi:61};
 function midiHz(midi){return 440*Math.pow(2,(midi-69)/12)}
