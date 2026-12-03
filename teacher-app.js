@@ -147,145 +147,77 @@ async function load3DTeacher(){
   status((gender==='female'?'Female':'Male')+' 3D teacher ready. Choose a lesson or start voice conversation.');
  }catch(e){avatar3d=null;container.innerHTML='<div style="padding:16px;color:#f5c542;text-align:center">3D teacher failed to load: '+(e.message||e)+'</div>';status('3D teacher error: '+(e.message||e));}
 }
-function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page can play Amol Kamble’s uploaded human singing reference recording, followed by electronic pitch-guide notes, and check the student's pitch. Never claim electronic tones are human singing. For vocal exercises, let the student listen to the recording, practise the phrase with the electronic guide, sing it back, and use the pitch checker. Keep replies to 1-3 short spoken sentences.`}
+function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page plays calibrated electronic swara reference tones and can measure the student's steady microphone pitch against the selected swara. Do not say 'wow', 'nice', 'perfect', or praise pitch unless the pitch meter has actually measured the student's voice within the target tolerance. Speech recognition is not singing analysis. If no pitch result is available, say you cannot judge the singing yet and direct the student to the Sing & check pitch control. Teach the note name, target pitch and Hz, demonstrate the reference tone, ask the student to sing along, and use measured cents feedback. Keep replies to 1-3 short spoken sentences.`}
 function status(msg){$('status').textContent=msg}
 let sampleNoteContext=null;
 let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
-const vocalNotes=[
- {name:'Sa',label:'C4',hz:261.63},{name:'Re',label:'D4',hz:293.66},
- {name:'Ga',label:'E4',hz:329.63},{name:'Ma',label:'F4',hz:349.23},
- {name:'Pa',label:'G4',hz:392.00},{name:'Dha',label:'A4',hz:440.00},
- {name:'Ni',label:'B4',hz:493.88},{name:'Sa′',label:'C5',hz:523.25}
-];
-let currentVocalNote=vocalNotes[0];
+const swaraNames=['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'];
+const swaraHindi=['सा','रे','ग','म','प','ध','नि','सा′'];
+const sargamOffsets=[0,2,4,5,7,9,11,12];
+let currentSwaraIndex=0,currentVocalNote={name:'Sa',label:'C♯4',hz:277.18,midi:61};
+function midiHz(midi){return 440*Math.pow(2,(midi-69)/12)}
+function noteLabel(midi){const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];return names[(midi%12+12)%12]+(Math.floor(midi/12)-1)}
+function currentSwaraNotes(){const base=Number($('saScale').value)+12;return swaraNames.map((name,i)=>{const midi=base+sargamOffsets[i];return {name,label:noteLabel(midi),midi,hz:midiHz(midi),index:i}})}
+function renderSwaraGrid(){
+ const notes=currentSwaraNotes();$('swaraGrid').innerHTML='';
+ notes.forEach((note,i)=>{const b=document.createElement('button');b.type='button';b.className='swara-card'+(i===currentSwaraIndex?' active':'');b.innerHTML='<strong>'+swaraHindi[i]+'</strong><span>'+note.name+'</span><small>'+note.label+' · '+note.hz.toFixed(1)+' Hz</small>';b.addEventListener('click',()=>selectSwara(i,true));$('swaraGrid').append(b);});
+ selectSwara(currentSwaraIndex,false);
+}
+function selectSwara(index,play=false){
+ currentSwaraIndex=Math.max(0,Math.min(7,index));currentVocalNote=currentSwaraNotes()[currentSwaraIndex];
+ document.querySelectorAll('.swara-card').forEach((b,i)=>b.classList.toggle('active',i===currentSwaraIndex));
+ $('targetReadout').textContent='Target: '+swaraHindi[currentSwaraIndex]+' ('+currentVocalNote.name+') · '+currentVocalNote.label+' · '+currentVocalNote.hz.toFixed(2)+' Hz';
+ $('pitchResult').textContent='Sing '+currentVocalNote.name+' ('+currentVocalNote.label+') steadily. Target '+currentVocalNote.hz.toFixed(1)+' Hz.';
+ if(play)playSampleNote(currentVocalNote);
+}
+let sampleNoteContext=null;
+let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
 async function playSampleNote(note=currentVocalNote){
  try{
-  const AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(!AudioCtx)throw new Error('Audio playback is not supported in this browser.');
-  if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
-  const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  currentVocalNote=note;
-  const start=ctx.currentTime+0.04,duration=1.8;
-  const master=ctx.createGain();master.gain.setValueAtTime(0.0001,start);master.gain.exponentialRampToValueAtTime(0.16,start+0.12);master.gain.setTargetAtTime(0.0001,start+duration-0.25,0.16);master.connect(ctx.destination);
-  // A synthetic vowel-coloured reference tone; it is not a human vocal recording.
-  for(let harmonic=1;harmonic<=12;harmonic++){
-   const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
-   osc.type='sine';osc.frequency.setValueAtTime(note.hz*harmonic,start);
-   filter.type='lowpass';filter.frequency.value=2600;filter.Q.value=0.5;
-   const f=note.hz*harmonic;
-   const formant=Math.exp(-Math.pow((f-750)/420,2))+0.55*Math.exp(-Math.pow((f-1250)/550,2))+0.18*Math.exp(-Math.pow((f-2300)/700,2));
-   gain.gain.value=formant/(harmonic*1.8);
-   osc.connect(filter);filter.connect(gain);gain.connect(master);osc.start(start);osc.stop(start+duration);
-  }
-  $('chatStatus').textContent='Reference tone: '+note.name+' ('+note.label+', '+Math.round(note.hz)+' Hz). Sing it back and use Check my pitch.';
- }catch(e){$('chatStatus').textContent='Could not play the reference tone: '+(e.message||e);}
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio playback unsupported');
+  if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
+  currentVocalNote=note;const start=ctx.currentTime+.04,duration=1.7;
+  const master=ctx.createGain();master.gain.setValueAtTime(.0001,start);master.gain.exponentialRampToValueAtTime(.12,start+.1);master.gain.setTargetAtTime(.0001,start+duration-.2,.14);master.connect(ctx.destination);
+  const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='triangle';osc.frequency.setValueAtTime(note.hz,start);gain.gain.value=1;osc.connect(gain);gain.connect(master);osc.start(start);osc.stop(start+duration);
+  $('chatStatus').textContent='Reference tone: '+note.name+' · '+note.label+' · '+note.hz.toFixed(1)+' Hz. Sing along.';
+ }catch(e){$('chatStatus').textContent='Tone playback error: '+e.message}
 }
-async function playAmolVoiceReference(){
- const audio=$('amolVoiceAudio');
- if(!audio)throw new Error('Amol voice recording is unavailable.');
- audio.pause();audio.currentTime=0;
- await audio.play();
-}
-async function playSingingDemo(){
- try{
-  await playAmolVoiceReference();
-  $('chatStatus').textContent='Playing Amol Kamble’s original recorded singing. Listen, then practise the same swaras with the electronic pitch guide.';
- }catch(e){$('chatStatus').textContent='Could not play Amol’s recording: '+(e.message||e);}
-}
-
-const sargamOffsets=[0,2,4,5,7,9,11,12];
-const sargamNames=['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'];
-const alankarPatterns=[
- [0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],
- [0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],
- [0,1,2,1,2,3,2,3,4,3,4,5,4,5,6,5,6,7],
- [0,1,2,3,1,2,3,4,2,3,4,5,3,4,5,6,4,5,6,7],
- [0,1,0,1,2,3,2,3,4,5,4,5,6,7,6,7],
- [0,2,1,3,2,4,3,5,4,6,5,7],
- [0,1,2,2,1,0,1,2,3,3,2,1,2,3,4,4,3,2],
- [0,1,2,3,3,2,1,0,1,2,3,4,4,3,2,1],
- [0,2,1,3,2,4,3,5,4,6,5,7,7,5,6,4,5,3,4,2,3,1,2,0],
- [0,1,3,2,4,3,5,4,6,5,7,6,7,5,6,4,5,3,4,2,3,1,2,0]
-];
-function sargamHz(index){const midi=Number($('saScale').value)+sargamOffsets[index];return 440*Math.pow(2,(midi-69)/12)}
 async function playSargamSequence(indices){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio not supported');
   if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  const step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
-  indices.forEach((idx,i)=>{const t=start+i*step,hz=sargamHz(idx),dur=step*.88;
-   const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
-   osc.type='triangle';osc.frequency.setValueAtTime(hz,t);filter.type='lowpass';filter.frequency.value=1500;
-   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.11,t+.06);gain.gain.setTargetAtTime(.0001,t+dur-.12,.06);
-   osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+dur);
-  });
-  $('sargamText').textContent='Playing: '+indices.map(i=>sargamNames[i]).join(' · ')+'. Now sing the same phrase after the reference.';
- }catch(e){$('sargamText').textContent='Playback error: '+(e.message||e)}
+  const notes=currentSwaraNotes(),step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
+  indices.forEach((idx,i)=>{const t=start+i*step,hz=notes[idx].hz,dur=step*.88;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='triangle';osc.frequency.setValueAtTime(hz,t);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.10,t+.06);gain.gain.setTargetAtTime(.0001,t+dur-.12,.06);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+dur);});
+  $('sargamText').textContent='Listen to the full phrase: '+indices.map(i=>swaraNames[i]).join(' · ')+'. Now sing the same phrase. Select individual swaras above to check each pitch.';
+ }catch(e){$('sargamText').textContent='Playback error: '+e.message}
 }
-async function playVoiceReferenceThenGuide(indices){
- const audio=$('amolVoiceAudio');
- try{
-  if(!audio)throw new Error('Amol voice recording is unavailable.');
-  audio.pause();audio.currentTime=0;
-  audio.onended=()=>{audio.onended=null;playSargamSequence(indices);};
-  await audio.play();
-  $('sargamText').textContent='First listen to Amol’s original voice recording. The electronic note guide will play after the recording ends.';
- }catch(e){audio&&(audio.onended=null);$('sargamText').textContent='Could not play Amol’s recording: '+(e.message||e);}
-}
-$('playAaroh').onclick=()=>playVoiceReferenceThenGuide([0,1,2,3,4,5,6,7]);
-$('playAvroh').onclick=()=>playVoiceReferenceThenGuide([7,6,5,4,3,2,1,0]);
-$('playAlankar').onclick=()=>playVoiceReferenceThenGuide(alankarPatterns[Number($('alankarSelect').value)||0]);
-$('saScale').onchange=()=>{$('sargamText').textContent='Sa changed. Practice in '+$('saScale').selectedOptions[0].text+'. Aaroh and Avroh are ready.'};
-
+async function playVoiceReferenceThenGuide(indices){await playSargamSequence(indices)}
+$('playAaroh').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);
+$('playAvroh').onclick=()=>playSargamSequence([7,6,5,4,3,2,1,0]);
+$('playAlankar').onclick=()=>playSargamSequence(alankarPatterns[Number($('alankarSelect').value)||0]);
+$('saScale').onchange=()=>{renderSwaraGrid();$('sargamText').textContent='Sa changed. The note targets and Hz values have been recalculated.'};
 function estimatePitch(buffer,sampleRate){
- let energy=0;for(let i=0;i<buffer.length;i++)energy+=buffer[i]*buffer[i];
- if(Math.sqrt(energy/buffer.length)<0.012)return null;
- const minLag=Math.floor(sampleRate/1000),maxLag=Math.min(Math.floor(sampleRate/75),buffer.length-2);
- let bestLag=-1,bestCorr=0;
- for(let lag=minLag;lag<=maxLag;lag++){
-  let corr=0,a=0,b=0;
-  for(let i=0;i<buffer.length-lag;i++){const x=buffer[i],y=buffer[i+lag];corr+=x*y;a+=x*x;b+=y*y;}
-  const normalized=corr/Math.sqrt((a*b)||1);
-  if(normalized>bestCorr){bestCorr=normalized;bestLag=lag;}
- }
- return bestLag>0&&bestCorr>0.55?sampleRate/bestLag:null;
+ let energy=0;for(let i=0;i<buffer.length;i++)energy+=buffer[i]*buffer[i];if(Math.sqrt(energy/buffer.length)<.012)return null;
+ const minLag=Math.floor(sampleRate/1000),maxLag=Math.min(Math.floor(sampleRate/70),buffer.length-2);let bestLag=-1,bestCorr=0;
+ for(let lag=minLag;lag<=maxLag;lag++){let corr=0,a=0,b=0;for(let i=0;i<buffer.length-lag;i++){const x=buffer[i],y=buffer[i+lag];corr+=x*y;a+=x*x;b+=y*y;}const c=corr/Math.sqrt((a*b)||1);if(c>bestCorr){bestCorr=c;bestLag=lag;}}
+ return bestLag>0&&bestCorr>.58?sampleRate/bestLag:null;
 }
 function startPitchCheck(){
- if(pitchCheckActive){stopPitchCheck();return;}
- const AudioCtx=window.AudioContext||window.webkitAudioContext;
- if(!navigator.mediaDevices?.getUserMedia||!AudioCtx){$('chatStatus').textContent='Microphone pitch check is not supported. Open this page in Chrome over HTTPS.';return;}
- navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(async stream=>{
-  if(pitchCheckActive){stream.getTracks().forEach(t=>t.stop());return;}
-  pitchCheckStream=stream;
-  if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
-  const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  const source=ctx.createMediaStreamSource(stream);pitchCheckAnalyser=ctx.createAnalyser();pitchCheckAnalyser.fftSize=4096;source.connect(pitchCheckAnalyser);
-  pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);pitchCheckActive=true;let lastPitchUpdate=0;$('pitchCheck').textContent='■ Stop pitch check';
-  $('chatStatus').textContent='Listening to your voice. Sing '+currentVocalNote.name+' steadily for 2–3 seconds. Use headphones to avoid feedback.';
-  const tick=()=>{
-   if(!pitchCheckActive||!pitchCheckAnalyser)return;
-   if(performance.now()-lastPitchUpdate<120){pitchCheckFrame=requestAnimationFrame(tick);return;}
-   lastPitchUpdate=performance.now();pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);
-   const hz=estimatePitch(pitchCheckBuffer,ctx.sampleRate);
-   if(hz){
-    const midi=69+12*Math.log2(hz/440),nearest=Math.round(midi),target=440*Math.pow(2,(nearest-69)/12);
-    const noteNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-    const noteName=noteNames[(nearest%12+12)%12]+(Math.floor(nearest/12)-1);
-    let cents=1200*Math.log2(hz/currentVocalNote.hz);while(cents>600)cents-=1200;while(cents< -600)cents+=1200;cents=Math.round(cents);
-    let feedback=Math.abs(cents)<=20?'On pitch!':cents>20?'A little sharp. Try singing lower.':'A little flat. Try singing higher.';
-    if(Math.abs(cents)<=20)feedback='Excellent — very close to '+currentVocalNote.name+'!';
-    $('chatStatus').textContent='Hearing '+noteName+' · '+Math.round(hz)+' Hz · '+feedback;
-   }else $('chatStatus').textContent='Listening… sing one steady note close to the microphone.';
+ if(pitchCheckActive){stopPitchCheck();return}
+ const C=window.AudioContext||window.webkitAudioContext;if(!navigator.mediaDevices?.getUserMedia||!C){$('chatStatus').textContent='Pitch analysis needs Chrome on HTTPS and microphone permission.';return}
+ navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}}).then(async stream=>{
+  if(pitchCheckActive){stream.getTracks().forEach(t=>t.stop());return}
+  pitchCheckStream=stream;if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
+  const source=ctx.createMediaStreamSource(stream);pitchCheckAnalyser=ctx.createAnalyser();pitchCheckAnalyser.fftSize=8192;pitchCheckAnalyser.smoothingTimeConstant=.15;source.connect(pitchCheckAnalyser);pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);pitchCheckActive=true;$('pitchCheck').textContent='■ Stop pitch check';$('pitchResult').textContent='Listening. Sing '+currentVocalNote.name+' steadily for 2 seconds. Use headphones to prevent the speaker tone entering the microphone.';
+  let last=0;
+  const tick=()=>{if(!pitchCheckActive||!pitchCheckAnalyser)return;if(performance.now()-last<100){pitchCheckFrame=requestAnimationFrame(tick);return}last=performance.now();pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);const hz=estimatePitch(pitchCheckBuffer,ctx.sampleRate);
+   if(hz){let cents=Math.round(1200*Math.log2(hz/currentVocalNote.hz));while(cents>600)cents-=1200;while(cents< -600)cents+=1200;const abs=Math.abs(cents);let msg=abs<=15?'In tune — very close to the target.':cents>0?'Sharp by '+cents+' cents. Lower your voice slightly.':'Flat by '+Math.abs(cents)+' cents. Raise your voice slightly.';$('pitchResult').textContent='Detected '+hz.toFixed(1)+' Hz · Target '+currentVocalNote.hz.toFixed(1)+' Hz · '+(cents>0?'+':'')+cents+' cents. '+msg;$('pitchMeterFill').style.width=Math.max(0,Math.min(100,100-abs/3))+'%';$('pitchMeterFill').style.background=abs<=20?'#36c98f':abs<=50?'#f5c542':'#e06a54';}
+   else{$('pitchResult').textContent='Listening… sing one steady note clearly into the microphone.';$('pitchMeterFill').style.width='0%'}
    pitchCheckFrame=requestAnimationFrame(tick);
   };tick();
- }).catch(e=>{$('chatStatus').textContent='Microphone permission/error: '+(e.message||e);stopPitchCheck();});
+ }).catch(e=>{$('pitchResult').textContent='Microphone error: '+e.message;stopPitchCheck()});
 }
-function stopPitchCheck(){
- pitchCheckActive=false;if(pitchCheckFrame)cancelAnimationFrame(pitchCheckFrame);pitchCheckFrame=0;
- try{pitchCheckStream?.getTracks().forEach(t=>t.stop())}catch{}
- pitchCheckStream=null;pitchCheckAnalyser=null;pitchCheckBuffer=null;
- const button=$('pitchCheck');if(button)button.textContent='🎤 Check my pitch';
-}
+function stopPitchCheck(){pitchCheckActive=false;if(pitchCheckFrame)cancelAnimationFrame(pitchCheckFrame);pitchCheckFrame=0;try{pitchCheckStream?.getTracks().forEach(t=>t.stop())}catch{}pitchCheckStream=null;pitchCheckAnalyser=null;pitchCheckBuffer=null;const b=$('pitchCheck');if(b)b.textContent='🎤 Sing & check pitch'}
 function waitForVoices(synth,timeout=1200){return new Promise(resolve=>{const existing=synth.getVoices();if(existing.length)return resolve(existing);let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',changed);resolve(synth.getVoices()||[])};const changed=()=>finish();synth.addEventListener?.('voiceschanged',changed);setTimeout(finish,timeout);});}
 let ttsAudioContext=null,ttsMediaDestination=null,ttsStreamAttached=false,ttsCurrentSource=null,ttsCooldownUntil=0;
 async function prepareTtsPlayback(){
@@ -347,7 +279,7 @@ $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus
 $('subject').addEventListener('change',()=>{refreshChatSession();activeSteps=[];updateStepPanel();$('sargamPractice').style.display='none';$('amolVoiceReference').style.display='none';$('vocalScale').style.display='none';$('lessonText').textContent='Subject changed. Press Start guided lesson to begin the first step.';$('chatStatus').textContent='Teacher switched to '+$('subject').selectedOptions[0].text+'.';});
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
-$('begin').onclick=async()=>{const subject=$('subject').value;activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('vocalScale').style.display=(subject==='singing'||subject==='hindustani')?'flex':'none';if(subject==='singing'||subject==='hindustani')playSampleNote();await teachCurrentStep();};
+$('begin').onclick=async()=>{const subject=$('subject').value;activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('vocalScale').style.display=(subject==='singing'||subject==='hindustani')?'flex':'none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();selectSwara(0,false);}await teachCurrentStep();};
 $('readLesson').onclick=()=>read(lastLesson||$('lessonText').textContent);
 $('repeatStep').onclick=()=>teachCurrentStep();
 $('previousStep').onclick=()=>{if(activeStep>0){activeStep--;teachCurrentStep();}};
@@ -357,7 +289,7 @@ $('advancedStep').onclick=()=>{activeAdvanced=true;const subject=$('subject').va
 $('playSampleNote').onclick=()=>playSampleNote(vocalNotes[0]);
 $('playSingingDemo').onclick=playSingingDemo;
 document.querySelectorAll('.vocal-note').forEach(button=>button.addEventListener('click',()=>{const note=vocalNotes.find(n=>n.name===button.dataset.note);if(note)playSampleNote(note);}));
-$('pitchCheck').onclick=startPitchCheck;
+$('pitchCheck').onclick=startPitchCheck;$('playTarget').onclick=()=>playSampleNote(currentVocalNote);$('playScale').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);$('stopScale').onclick=()=>{if(sampleNoteContext)sampleNoteContext.suspend();$('sargamText').textContent='Reference playback stopped.';};renderSwaraGrid();
 window.addEventListener('beforeunload',stopPitchCheck);
 $('quiz').onclick=async()=>{const q={singing:'Why do we relax our shoulders before singing?',hindustani:'What is the first swara called?',carnatic:'Which swara comes after Ma?',guitar:'What are the guitar strings from thickest to thinnest?',bass:'What are the four standard bass strings?',keyboard:'Which white key is immediately to the left of two black keys?',harmonium:'Why should harmonium bellows move steadily?',drums:'What is the steady pulse in music called?',tabla:'Which tabla drum is usually played with the right hand?',violin:'Which is the highest open violin string?',flute:'Why is a steady air stream important?',theory:'Which note follows G in the repeating musical note names?',western:'How many different letter names are in the C major scale?',composition:'What is a musical motif?',songwriting:'What is the hook of a song?',production:'Why do we separate sounds onto tracks?',engineering:'What happens when an audio signal clips?'}[$('subject').value]||'What is one important beginner skill in this subject?';try{const localized=await localizeSpeechText(q,selectedLanguageName(),$('voiceLang').value);$('lessonText').textContent=localized;read(localized)}catch(e){$('chatStatus').textContent='Question translation failed: '+(e.message||e)}};
 async function sendQuestion(question,autoVoice=false){
