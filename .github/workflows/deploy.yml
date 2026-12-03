@@ -36,3 +36,16 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: academy-pages-${{ github.run_id }}-${{ github.run_attempt }}
+  deploy-firebase:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MELODY_MAGIC_AI_ACADEMY }}
+          projectId: melody-magic-ai-academy
+          channelId: live
