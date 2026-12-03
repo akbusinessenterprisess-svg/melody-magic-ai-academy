@@ -171,6 +171,7 @@ function status(msg){$('status').textContent=msg}
 let sampleNoteContext=null;
 let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
 const ragaProfiles={
+ shuddha:{name:'Shuddha Sargam',thaat:'—',jati:'Seven shuddha swaras',vadi:'—',samvadi:'—',time:'Any practice time',aroha:'Sa Re Ga Ma Pa Dha Ni Sa′',avaroha:'Sa′ Ni Dha Pa Ma Ga Re Sa',pakad:'Sa Re Ga Ma · Ga Ma Pa · Dha Ni Sa′',names:['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'],hindi:['सा','रे','ग','म','प','ध','नि','सा′'],offsets:[0,2,4,5,7,9,11,12]},
  bhupali:{name:'Raag Bhupali',thaat:'Kalyan',jati:'Audav–Audav',vadi:'Ga',samvadi:'Dha',time:'First prahar of night',aroha:'Sa Re Ga Pa Dha Sa′',avaroha:'Sa′ Dha Pa Ga Re Sa',pakad:'Ga Re Sa · Dha Sa Re Ga · Pa Ga · Dha Pa Ga Re Sa',names:['Sa','Re','Ga','Pa','Dha','Sa′'],hindi:['सा','रे','ग','प','ध','सा′'],offsets:[0,2,4,7,9,12]},
  yaman:{name:'Raag Yaman',thaat:'Kalyan',jati:'Sampurna–Sampurna',vadi:'Ga',samvadi:'Ni',time:'First prahar of night',aroha:'Ni Re Ga Ma(tivra) Pa Dha Ni Sa′',avaroha:'Sa′ Ni Dha Pa Ma(tivra) Ga Re Sa',pakad:'Ni Re Ga · Re Ga · Pa · Ma(tivra) Ga · Re Sa',names:['Sa','Re','Ga','Ma♯','Pa','Dha','Ni','Sa′'],hindi:['सा','रे','ग','म॑','प','ध','नि','सा′'],offsets:[0,2,4,6,7,9,11,12]},
  bhairav:{name:'Raag Bhairav',thaat:'Bhairav',jati:'Sampurna–Sampurna',vadi:'Dha',samvadi:'Re',time:'Morning',aroha:'Sa re Ga Ma Pa dha Ni Sa′',avaroha:'Sa′ Ni dha Pa Ma Ga re Sa',pakad:'Ga Ma re Sa · Dha Sa′ · Ni dha Pa · Ma Ga re Sa',names:['Sa','Re♭','Ga','Ma','Pa','Dha♭','Ni','Sa′'],hindi:['सा','रे॒','ग','म','प','ध॒','नि','सा′'],offsets:[0,1,4,5,7,8,11,12]},
@@ -178,7 +179,7 @@ const ragaProfiles={
  durga:{name:'Raag Durga',thaat:'Bilawal',jati:'Audav–Audav',vadi:'Ma',samvadi:'Sa',time:'First prahar of night',aroha:'Sa Re Ma Pa Dha Sa′',avaroha:'Sa′ Dha Pa Ma Re Sa',pakad:'Ma Re Sa · Dha Sa′ · Dha Pa · Ma Re Sa',names:['Sa','Re','Ma','Pa','Dha','Sa′'],hindi:['सा','रे','म','प','ध','सा′'],offsets:[0,2,5,7,9,12]},
  malkauns:{name:'Raag Malkauns',thaat:'Bhairavi',jati:'Audav–Audav',vadi:'Ma',samvadi:'Sa',time:'Late night',aroha:'Sa ga Ma dha ni Sa′',avaroha:'Sa′ ni dha Ma ga Sa',pakad:'ga Ma dha · ni dha Ma · ga Ma ga Sa',names:['Sa','Ga♭','Ma','Dha♭','Ni♭','Sa′'],hindi:['सा','ग॒','म','ध॒','नि॒','सा′'],offsets:[0,3,5,8,10,12]}
 };
-let activeRaga='bhupali',swaraNames=ragaProfiles.bhupali.names,swaraHindi=ragaProfiles.bhupali.hindi;
+let activeRaga='shuddha',swaraNames=ragaProfiles.shuddha.names,swaraHindi=ragaProfiles.shuddha.hindi;
 const alankarPatterns=[
  [0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],
  [0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],
@@ -191,7 +192,7 @@ const alankarPatterns=[
  [0,2,1,3,2,4,3,5,4,6,5,7,7,5,6,4,5,3,4,2,3,1,2,0],
  [0,1,3,2,4,3,5,4,6,5,7,6,7,5,6,4,5,3,4,2,3,1,2,0]
 ];
-let sargamOffsets=ragaProfiles.bhupali.offsets;
+let sargamOffsets=ragaProfiles.shuddha.offsets;
 let currentSwaraIndex=0,currentVocalNote={name:'Sa',label:'C♯4',hz:277.18,midi:61};
 function midiHz(midi){return 440*Math.pow(2,(midi-69)/12)}
 function noteLabel(midi){const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];return names[(midi%12+12)%12]+(Math.floor(midi/12)-1)}
@@ -476,7 +477,7 @@ $('raagSelect').addEventListener('change',()=>{selectRaga($('raagSelect').value)
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('toggleTeacherVideo').onclick=()=>{const hidden=document.body.classList.toggle('teacher-video-hidden');$('toggleTeacherVideo').textContent=hidden?'Show teacher video':'Hide teacher video · keep audio';$('toggleTeacherVideo').setAttribute('aria-pressed',String(hidden));};
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
-$('begin').onclick=async()=>{const subject=$('subject').value;if(subject==='hindustani')selectRaga($('raagSelect').value);activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display='none';document.getElementById('vocalScale').style.display='none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();await startGuidedSargam();return;}await teachCurrentStep();};
+$('begin').onclick=async()=>{const subject=$('subject').value;if(subject==='hindustani')selectRaga($('raagSelect').value);else if(subject==='singing')selectRaga('shuddha');activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display='none';document.getElementById('vocalScale').style.display='none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();await startGuidedSargam();return;}await teachCurrentStep();};
 $('readLesson').textContent='🔊 Read latest reply aloud';$('readLesson').onclick=()=>read(lastSpokenText||lastLesson||$('lessonText').textContent);
 $('repeatStep').onclick=()=>teachCurrentStep();
 $('previousStep').onclick=()=>{if(activeStep>0){activeStep--;teachCurrentStep();}};
@@ -485,8 +486,8 @@ $('advancedStep').onclick=()=>{activeAdvanced=true;const subject=$('subject').va
 
 $('playSampleNote').onclick=()=>playSampleNote(currentVocalNote);
 $('playSingingDemo').onclick=playSingingDemo;
-$('pitchCheck').onclick=startPitchCheck;$('playTarget').onclick=()=>playSampleNote(currentVocalNote);$('teacherSwara').onclick=()=>teacherGuideSwara(currentSwaraIndex);$('teacherAlankar').onclick=teacherGuideAlankar;$('playScale').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);$('stopScale').onclick=()=>{if(sampleNoteContext)sampleNoteContext.suspend();$('sargamText').textContent='Reference playback stopped.';};renderSwaraGrid();
-$('raagSelect').value=activeRaga;selectRaga(activeRaga);
+$('pitchCheck').onclick=startPitchCheck;$('playTarget').onclick=()=>playSampleNote(currentVocalNote);$('teacherSwara').onclick=()=>teacherGuideSwara(currentSwaraIndex);$('teacherAlankar').onclick=teacherGuideAlankar;$('playScale').onclick=()=>playSargamSequence(Array.from({length:swaraNames.length},(_,i)=>i));$('stopScale').onclick=()=>{if(sampleNoteContext)sampleNoteContext.suspend();$('sargamText').textContent='Reference playback stopped.';};renderSwaraGrid();
+$('raagSelect').value='bhupali';
 $('raagPicker').style.display=$('subject').value==='hindustani'?'flex':'none';
 $('raagDetails').style.display=$('subject').value==='hindustani'?'block':'none';
 window.addEventListener('beforeunload',stopPitchCheck);
