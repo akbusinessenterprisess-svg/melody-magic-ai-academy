@@ -314,9 +314,30 @@ async function read(text,onDone){
   $('chatStatus').textContent='Teacher finished speaking.';onDone?.();
  }catch(err){
   if(run!==nativeSpeechRun)return;
-  console.error('Gemini teacher TTS failed:',err);
-  $('chatStatus').textContent='Teacher audio unavailable: '+(err.message||String(err));
-  onDone?.();
+  console.warn('Gemini teacher TTS unavailable; using device speech:',err);
+  try{
+   if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)throw new Error('This browser has no built-in speech voice.');
+   window.speechSynthesis.cancel();
+   const utterance=new SpeechSynthesisUtterance(spoken);
+   utterance.lang=lang;
+   utterance.rate=0.92;
+   utterance.pitch=gender==='female'?1.12:0.88;
+   const voices=await waitForVoices(window.speechSynthesis,900);
+   const base=lang.split('-')[0].toLowerCase();
+   const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(base));
+   if(matching.length){
+    const genderHint=gender==='female'?/female|woman|zira|samantha|susan|karen|google हिन्दी|heera|veena/i:/male|man|david|mark|daniel|google हिन्दी/i;
+    utterance.voice=matching.find(v=>genderHint.test(v.name))||matching[0];
+   }
+   $('chatStatus').textContent='Teacher speaking · device voice ('+languageName+')';
+   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
+   utterance.onerror=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Device speech could not play. Tap Read lesson aloud to retry.';onDone?.();};
+   window.speechSynthesis.speak(utterance);
+  }catch(fallbackError){
+   console.error('Device speech fallback failed:',fallbackError);
+   $('chatStatus').textContent='Teacher text is ready. Audio is temporarily unavailable; try Read lesson aloud.';
+   onDone?.();
+  }
  }
 }
 function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
