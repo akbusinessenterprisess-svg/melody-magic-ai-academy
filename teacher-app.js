@@ -184,8 +184,6 @@ function selectSwara(index,play=false){
  $('pitchResult').textContent='Sing '+currentVocalNote.name+' ('+currentVocalNote.label+') steadily. Target '+currentVocalNote.hz.toFixed(1)+' Hz.';
  if(play)playSampleNote(currentVocalNote);
 }
-let sampleNoteContext=null;
-let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
 async function playSampleNote(note=currentVocalNote){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio playback unsupported');
