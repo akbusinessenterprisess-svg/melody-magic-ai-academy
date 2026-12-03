@@ -246,17 +246,20 @@ function selectedLanguageName(){
 }
 async function localizeSpeechText(text,languageName,languageCode){
  const source=String(text||'').trim();
- if(!source||languageCode==='en-US')return source;
- const script=languageCode==='hi-IN'||languageCode==='mr-IN'?'Write entirely in Devanagari (देवनागरी), not English letters.':languageCode==='ur-PK'?'Write in Urdu script.':'Write in the normal native script used for '+languageName+'.';
- const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'You are the language renderer for a music-teaching app. Your only task is to translate the complete input into '+languageName+' ('+languageCode+'). '+script+' Translate every sentence, instruction, greeting and question. Do not answer the content, summarize it, explain your translation, or leave English sentences behind. Keep only unavoidable music terms in English in parentheses. Return only the finished translation.',generationConfig:{maxOutputTokens:512,temperature:0.1}});
+ if(!source)return source;
+ const containsHindi=/[\\u0900-\\u097F]/.test(source);
+ if(languageCode==='en-US'&&!containsHindi)return source;
+ const script=languageCode==='en-US'?'Write entirely in natural English using Latin script. Do not leave Hindi words or Hindi sentences.':languageCode==='hi-IN'||languageCode==='mr-IN'?'Write entirely in Devanagari (देवनागरी), not English letters.':languageCode==='ur-PK'?'Write in Urdu script.':'Write in the normal native script used for '+languageName+'.';
+ const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'You are the language renderer for a music-teaching app. Your only task is to translate the complete input into '+languageName+' ('+languageCode+'). '+script+' Translate every sentence, instruction, greeting and question. Do not answer the content, summarize it, explain your translation, or leave English sentences behind except unavoidable music terms. Return only the finished translation.',generationConfig:{maxOutputTokens:512,temperature:0.1}});
  const request='Translate this entire teacher message into '+languageName+' ('+languageCode+'). '+script+' Preserve its full meaning and friendly teaching tone. Output only the translation.\\n\\n'+source;
  let result=await translator.generateContent(request);
  let translated=result.response.text().trim();
  if(!translated)throw new Error('Translation returned an empty reply for '+languageName+'.');
  if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\\u0900-\\u097F]/.test(translated)){
-  result=await translator.generateContent(request+'\\nIMPORTANT: The previous output was not in Devanagari. This time the complete answer MUST be written in Devanagari script.');
+  result=await translator.generateContent(request+'\\nIMPORTANT: The previous output was not in Devanagari. The complete answer MUST be written in Devanagari script.');
   translated=result.response.text().trim();
  }
+ if(languageCode==='en-US'&&/[\\u0900-\\u097F]/.test(translated))throw new Error('English translation still contains Hindi script. Please retry.');
  if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\\u0900-\\u097F]/.test(translated))throw new Error(languageName+' translation did not return Devanagari text. Please try again.');
  return translated;
 }
@@ -425,7 +428,7 @@ async function beginVoiceConversation(){
  if(!Recognition){$('chatStatus').textContent='Voice input is not supported in this browser. Open this page in Chrome.';return;}
  voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop voice conversation';
  $('chatStatus').textContent='Preparing '+selectedLanguageName()+' teacher…';
- const intro='नमस्ते! मैं Melody Magic की आपकी संगीत शिक्षिका हूँ। आज हम '+$('subject').selectedOptions[0].text+' सीखेंगे। आप बोलकर अपना सवाल पूछ सकते हैं।';
+ const intro='Hello! I am your Melody Magic music teacher. Today we will learn '+$('subject').selectedOptions[0].text+'. You can ask your question by speaking.';
  try{
   const localizedIntro=await localizeSpeechText(intro,selectedLanguageName(),$('voiceLang').value);
   if(!voiceMode)return;
