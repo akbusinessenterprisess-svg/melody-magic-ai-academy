@@ -310,9 +310,9 @@ async function guidedPitchResult(cents,hz){
  if(passed){
   guidedSargamIndex++;
   const next=guidedSargamFlow[guidedSargamIndex];
-  const message=next?'Good. You matched '+note.name+'. Now let us practise the next note.':'Good work. You have completed the guided practice.';
-  await speakGuidedSargam(message+(next?' Ask the student to press Play '+swaraNames[next.index]+' and sing only that note.':' Congratulate the student briefly.'));
   showGuidedSargamStep();
+  const message=next?'Good. You matched '+note.name+'. Now practise only '+swaraNames[next.index]+'.':'Good work. You have completed the guided practice.';
+  await speakGuidedSargam(message+(next?' Ask the student to press the visible Play '+swaraNames[next.index]+' button and sing only that note.':' Congratulate the student briefly.'));
  }else{
   await speakGuidedSargam(feedback+' Ask the student to press Play '+note.name+' again and repeat only this note. Do not move to the next note until the pitch is close.');
  }
@@ -330,7 +330,7 @@ function startPitchCheck(){
    const valid=samples.filter(v=>v>=65&&v<=1100);
    stopPitchCheck();
    if(valid.length<3){$('pitchResult').textContent='I could not detect a steady note. Please use headphones, press Play, and sing the note clearly again.';$('pitchMeterFill').style.width='0%';return;}
-   valid.sort((a,b)=>a-b);const hz=valid[Math.floor(valid.length/2)];let cents=Math.round(1200*Math.log2(hz/currentVocalNote.hz));while(cents>600)cents-=1200;while(cents< -600)cents+=1200;
+   valid.sort((a,b)=>a-b);const hz=valid[Math.floor(valid.length/2)];let cents=Math.round(1200*Math.log2(hz/currentVocalNote.hz));
    if(guidedSargamActive)guidedPitchResult(cents,hz);else{$('pitchResult').textContent='Measured '+hz.toFixed(1)+' Hz · '+(cents>0?'+':'')+cents+' cents from target.';}
   };tick();
  }).catch(e=>{$('pitchResult').textContent='Microphone error: '+e.message;stopPitchCheck()});
