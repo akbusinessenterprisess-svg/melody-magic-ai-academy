@@ -5,7 +5,7 @@
 
 /* Rockstar theme */
 body{background:radial-gradient(ellipse at 20% 0%,#37150a44,transparent 40%),#050506}header{background:#050506;border-color:#f5c54255}.card{background:linear-gradient(145deg,#171310,#0e0e11);border-color:#62451b;box-shadow:0 10px 25px #0006}.btn{box-shadow:0 0 15px #f5c54222}.brand span{color:#f5c542}
-</style></head>
+</style><script>document.documentElement.classList.add('mma-access-checking')</script><style>html.mma-access-checking body{visibility:hidden}</style></head>
 <body><header><div class="wrap"><a class="brand" href="./"><span>MELODY MAGIC</span> AI MUSIC ACADEMY</a><span style="float:right"><a href="./courses.html">Lessons</a> · <a href="./student.html">🏆 Student Hub</a> · <a href="./">Home</a></span></div></header>
 <main class="wrap"><div class="eyebrow">YOUR PRACTICE ROOM</div><h1 class="h">Practice Studio</h1><p class="sub">Try a reference tone and build steady timing. Keep volume comfortable; stop if anything feels uncomfortable.</p>
 <div class="grid">
@@ -24,4 +24,4 @@ function tick(){audio=audio||new (window.AudioContext||window.webkitAudioContext
 document.getElementById('metroBtn').onclick=()=>{if(metroTimer)return;beatNum=0;tick();metroTimer=setInterval(tick,60000/Number(bpm.value))};function stopMetro(){clearInterval(metroTimer);metroTimer=null;document.getElementById('beat').textContent='—'}document.getElementById('metroStop').onclick=stopMetro;bpm.onchange=()=>{document.getElementById('bpmLabel').textContent=bpm.value+' BPM';if(metroTimer){stopMetro();document.getElementById('metroBtn').click()}};
 document.getElementById('voiceGuide').onclick=()=>{speechSynthesis.cancel();let u=new SpeechSynthesisUtterance('Relax your shoulders. Breathe gently. Hum softly at a comfortable pitch. Do not force your voice. Rest between repetitions.');u.rate=.9;speechSynthesis.speak(u);document.getElementById('voiceStatus').textContent='Voice guide playing.'};document.getElementById('stopGuide').onclick=()=>{speechSynthesis.cancel();document.getElementById('voiceStatus').textContent='Voice guide stopped.'};
 const localDay=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};if(localStorage.getItem("mmaPracticeDate")!==localDay()){localStorage.setItem("mmaPracticeDate",localDay());localStorage.setItem("mmaPracticeChecks","{}")}document.querySelectorAll("[data-practice]").forEach(ch=>{const saved=JSON.parse(localStorage.getItem("mmaPracticeChecks")||"{}");ch.checked=!!saved[ch.dataset.practice];ch.addEventListener("change",()=>{const data=JSON.parse(localStorage.getItem("mmaPracticeChecks")||"{}");data[ch.dataset.practice]=ch.checked;localStorage.setItem("mmaPracticeChecks",JSON.stringify(data));});});
-</script></body></html>
+</script><script type="module" src="./access-guard.js"></script></body></html>
