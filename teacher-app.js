@@ -477,7 +477,33 @@ $('raagSelect').addEventListener('change',()=>{selectRaga($('raagSelect').value)
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('toggleTeacherVideo').onclick=()=>{const hidden=document.body.classList.toggle('teacher-video-hidden');$('toggleTeacherVideo').textContent=hidden?'Show teacher video':'Hide teacher video · keep audio';$('toggleTeacherVideo').setAttribute('aria-pressed',String(hidden));};
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
-$('begin').onclick=async()=>{const subject=$('subject').value;if(subject==='hindustani')selectRaga($('raagSelect').value);else if(subject==='singing')selectRaga('shuddha');activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display='none';document.getElementById('vocalScale').style.display='none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();await startGuidedSargam();return;}await teachCurrentStep();};
+$('begin').onclick=async()=>{
+ const subject=$('subject').value;
+ if(subject==='hindustani')selectRaga($('raagSelect').value);else if(subject==='singing')selectRaga('shuddha');
+ const profile=ragaProfiles[activeRaga];
+ activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();
+ if(subject==='hindustani'){
+  activeSteps=[
+   ["Raag identity and grammar",profile.name+". Thaat: "+profile.thaat+". Jati: "+profile.jati+". Vadi: "+profile.vadi+". Samvadi: "+profile.samvadi+". Traditional performance time: "+profile.time+". Learn the character and rules before singing."],
+   ["Aaroh",profile.aroha+". Learn the ascending movement slowly, observing the Raag's permitted swaras."],
+   ["Avroh",profile.avaroha+". Learn the descending movement and the characteristic note movements."],
+   ["Pakad and Chalan",profile.pakad+". Repeat the signature phrase gently and understand how it identifies the Raag."],
+   ["Swara intonation","Practise every permitted swara in the selected tonic scale. Listen to its reference tone, sing it steadily, and use the microphone pitch meter for individual notes."],
+   ["Alankar and Paltas","Build note patterns using only the selected Raag's swaras. Start slowly, keep even note lengths, and increase speed only after accurate intonation."],
+   ["Alaap and Taan","Develop a short, slow alaap using the Raag's grammar, then practise simple taan patterns without introducing forbidden notes."],
+   ["Bandish and performance","Study a suitable bandish, its taal and mukhda, then practise a short presentation that preserves the Raag's identity."]
+  ];
+  $('raagPracticeTitle').textContent=profile.name+' · Sur practice';
+ }
+ activeStep=0;activeAdvanced=false;
+ $('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';
+ $('amolVoiceReference').style.display='none';$('vocalScale').style.display='none';
+ $('startRaagPractice').style.display=subject==='hindustani'?'inline-flex':'none';
+ if(subject==='singing'){renderSwaraGrid();await startGuidedSargam();return;}
+ if(subject==='hindustani'){renderSwaraGrid();await teachCurrentStep();return;}
+ await teachCurrentStep();
+};
+$('startRaagPractice').onclick=async()=>{guidedSargamIndex=0;await startGuidedSargam();};
 $('readLesson').textContent='🔊 Read latest reply aloud';$('readLesson').onclick=()=>read(lastSpokenText||lastLesson||$('lessonText').textContent);
 $('repeatStep').onclick=()=>teachCurrentStep();
 $('previousStep').onclick=()=>{if(activeStep>0){activeStep--;teachCurrentStep();}};
