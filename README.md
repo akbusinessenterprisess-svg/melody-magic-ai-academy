@@ -14,7 +14,7 @@ The AI Teacher uses Firebase AI Logic with Gemini 3.8 Flash for text lessons and
 
 ## Current public website features
 - Public home page, starter course pages, Music Classroom, Practice Studio and AI Music Lab.
-- Student email/password accounts use Firebase Authentication.
+- Student email/password and Google accounts use Firebase Authentication. A 3-day demo record starts on first successful sign-in; subscription records are read-only to students.
 - Student progress cloud sync uses Firestore collection `studentProgress`; the included `firestore.rules` restricts each student to their own UID document.
 - Instrument Lab is an interactive browser prototype for keyboard notes and guitar chord/string practice.
 - Privacy, Terms, Payments & Refunds, and Contact pages are linked from the home page.
