@@ -92,7 +92,7 @@ const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",
 const APP_CHECK_SITE_KEY='6Ld7ozguAAAAAMkIK3UdjQxmyvGKNib1UYnENIVa';
 const stepPlans={
  singing:[["Breath and posture","Relax shoulders and jaw. Take a gentle breath and release it steadily without pushing."],["Find your comfortable Sa","Choose a comfortable starting pitch. Listen to Sa and hum gently for three seconds."],["Aaroh","Practise Sa Re Ga Ma Pa Dha Ni Sa slowly, one swara at a time."],["Avroh","Practise Sa′ Ni Dha Pa Ma Ga Re Sa, keeping every note steady."],["Alankar variations","Repeat simple two-note and three-note patterns, then gradually increase complexity."],["Practice checkpoint","Sing the phrase once slowly. Use the pitch guide to compare individual notes; the app does not judge your full singing performance."]],
- hindustani:[["Meet the seven shuddha swaras","Look at all eight swara cards: Sa Re Ga Ma Pa Dha Ni Sa′. Select each card to hear its calibrated reference tone and see its note name and frequency in Hz. Sing each note back one at a time, then press Sing & check pitch. Match the target within 15 cents; do not rush."],["Aaroh · ascending scale","Listen to Sa Re Ga Ma Pa Dha Ni Sa′. Play the full reference sequence, then sing along slowly. Check each swara individually if a note feels uncertain."],["Avroh · descending scale","Listen to Sa′ Ni Dha Pa Ma Ga Re Sa. Sing down slowly and keep every note steady."],["Aaroh and Avroh","Join both directions without rushing. Use the individual pitch checker to correct notes that are sharp or flat."],["Alankar 1–3","Practise straight, paired and three-note patterns. Listen first, then sing the pattern at the selected slow speed."],["Advanced Alankars","Try four-note turns, skips and wave patterns. Increase speed only when your notes are accurate."],["Practice checkpoint","Repeat your chosen pattern. Review the measured pitch feedback and ask for a harder variation when ready."]],
+ hindustani:[["Meet the seven shuddha swaras","Look at all eight swara cards: Sa Re Ga Ma Pa Dha Ni Sa′. Select each card to hear its calibrated reference tone and see its note name and frequency in Hz. Sing each note back one at a time, then press Sing & check pitch. Match the target within 35 cents; do not rush."],["Aaroh · ascending scale","Listen to Sa Re Ga Ma Pa Dha Ni Sa′. Play the full reference sequence, then sing along slowly. Check each swara individually if a note feels uncertain."],["Avroh · descending scale","Listen to Sa′ Ni Dha Pa Ma Ga Re Sa. Sing down slowly and keep every note steady."],["Aaroh and Avroh","Join both directions without rushing. Use the individual pitch checker to correct notes that are sharp or flat."],["Alankar 1–3","Practise straight, paired and three-note patterns. Listen first, then sing the pattern at the selected slow speed."],["Advanced Alankars","Try four-note turns, skips and wave patterns. Increase speed only when your notes are accurate."],["Practice checkpoint","Repeat your chosen pattern. Review the measured pitch feedback and ask for a harder variation when ready."]],
  carnatic:[["Set your sruti","Find a comfortable tonic and hold Sa steadily."],["Basic swaras","Practise Sa Ri Ga Ma Pa Da Ni Sa slowly."],["Arohanam","Sing the ascending swara sequence clearly."],["Avarohanam","Sing the descending sequence without rushing."],["Janta and simple patterns","Practise paired swaras and short repeating patterns."],["Advanced patterns","Ask for faster patterns or more complex exercises when ready."]],
  guitar:[["Instrument setup","Sit comfortably, tune the strings and relax both hands."],["Open strings","Learn E A D G B E from thickest to thinnest."],["First chord","Form a simple chord and check each string rings clearly."],["Chord changes","Move between two chords slowly and cleanly."],["Rhythm practice","Play a steady down-up strumming pattern."],["Advanced practice","Request barre chords, scales or a harder rhythm."]],
  bass:[["Posture and tuning","Hold the bass comfortably and tune E A D G."],["Open strings","Play each open string evenly."],["Finger technique","Alternate plucking fingers with a relaxed hand."],["Root-note groove","Play root notes in time with a slow beat."],["Advanced groove","Add octaves, muting and syncopation."]],
@@ -166,12 +166,20 @@ async function load3DTeacher(){
   status((gender==='female'?'Female':'Male')+' 3D teacher ready. Choose a lesson or start voice conversation.');
  }catch(e){avatar3d=null;container.innerHTML='<div style="padding:16px;color:#f5c542;text-align:center">3D teacher failed to load: '+(e.message||e)+'</div>';status('3D teacher error: '+(e.message||e));}
 }
-function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time in a natural spoken-teaching style: explain, demonstrate the action, pause for the student to try, then give specific feedback. Keep the warm, clear, encouraging Marathi teaching manner consistently across every subject, teacher gender and selected language. Avoid generic praise without evidence. Ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page plays calibrated electronic swara reference tones and can measure the student's steady microphone pitch against the selected swara. Never give automatic praise such as 'wow', 'nice', 'perfect', 'excellent sur' or 'correct' just because the student spoke or speech recognition returned words. Speech recognition does not detect musical pitch. Only comment on pitch when the app provides a measured pitch result. If no measurement is supplied, clearly say: 'I have not measured your sur yet; play the reference tone and use Sing & check pitch.' For Sargam, teach one swara at a time: show Sa Re Ga Ma Pa Dha Ni Sa′, identify the selected swara, state its target note and Hz, play its reference tone, ask the student to sing it back, and explain measured sharp/flat cents feedback. Do not claim perfect pitch or grade an entire phrase from a single-note measurement. Keep replies to 1-3 short spoken sentences.`}
+function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;const raga=ragaProfiles[activeRaga];return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Selected Raag: ${raga.name}. Thaat ${raga.thaat}, jati ${raga.jati}, vadi ${raga.vadi}, samvadi ${raga.samvadi}; aaroh ${raga.aroha}; avaroh ${raga.avaroha}; pakad ${raga.pakad}. Never introduce swaras outside the selected Raag's note set during Raag practice. Teach one small concept at a time in a natural spoken-teaching style: explain, demonstrate the action, pause for the student to try, then give specific feedback. Keep the warm, clear, encouraging Marathi teaching manner consistently across every subject, teacher gender and selected language. Avoid generic praise without evidence. Ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page plays calibrated electronic swara reference tones and can measure the student's steady microphone pitch against the selected swara. Never give automatic praise such as 'wow', 'nice', 'perfect', 'excellent sur' or 'correct' just because the student spoke or speech recognition returned words. Speech recognition does not detect musical pitch. Only comment on pitch when the app provides a measured pitch result. If no measurement is supplied, clearly say: 'I have not measured your sur yet; play the reference tone and use Sing & check pitch.' For Sargam and Raag practice, teach one swara at a time: show the selected note set ${swaraNames.join(' ')}, identify only the currently selected swara, state its target note and Hz, play its reference tone, ask the student to sing it back, and explain measured sharp/flat cents feedback. Do not claim perfect pitch or grade an entire phrase from a single-note measurement. Keep replies to 1-3 short spoken sentences.`}
 function status(msg){$('status').textContent=msg}
 let sampleNoteContext=null;
 let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
-const swaraNames=['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'];
-const swaraHindi=['सा','रे','ग','म','प','ध','नि','सा′'];
+const ragaProfiles={
+ shuddha:{name:'Shuddha Sargam',thaat:'—',jati:'Seven shuddha swaras',vadi:'—',samvadi:'—',time:'Any practice time',aroha:'Sa Re Ga Ma Pa Dha Ni Sa′',avaroha:'Sa′ Ni Dha Pa Ma Ga Re Sa',pakad:'Sa Re Ga Ma · Ga Ma Pa · Dha Ni Sa′',names:['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'],hindi:['सा','रे','ग','म','प','ध','नि','सा′'],offsets:[0,2,4,5,7,9,11,12]},
+ bhupali:{name:'Raag Bhupali',thaat:'Kalyan',jati:'Audav–Audav',vadi:'Ga',samvadi:'Dha',time:'First prahar of night',aroha:'Sa Re Ga Pa Dha Sa′',avaroha:'Sa′ Dha Pa Ga Re Sa',pakad:'Ga Re Sa · Dha Sa Re Ga · Pa Ga · Dha Pa Ga Re Sa',names:['Sa','Re','Ga','Pa','Dha','Sa′'],hindi:['सा','रे','ग','प','ध','सा′'],offsets:[0,2,4,7,9,12]},
+ yaman:{name:'Raag Yaman',thaat:'Kalyan',jati:'Sampurna–Sampurna',vadi:'Ga',samvadi:'Ni',time:'First prahar of night',aroha:'Ni Re Ga Ma(tivra) Pa Dha Ni Sa′',avaroha:'Sa′ Ni Dha Pa Ma(tivra) Ga Re Sa',pakad:'Ni Re Ga · Re Ga · Pa · Ma(tivra) Ga · Re Sa',names:['Sa','Re','Ga','Ma♯','Pa','Dha','Ni','Sa′'],hindi:['सा','रे','ग','म॑','प','ध','नि','सा′'],offsets:[0,2,4,6,7,9,11,12]},
+ bhairav:{name:'Raag Bhairav',thaat:'Bhairav',jati:'Sampurna–Sampurna',vadi:'Dha',samvadi:'Re',time:'Morning',aroha:'Sa re Ga Ma Pa dha Ni Sa′',avaroha:'Sa′ Ni dha Pa Ma Ga re Sa',pakad:'Ga Ma re Sa · Dha Sa′ · Ni dha Pa · Ma Ga re Sa',names:['Sa','Re♭','Ga','Ma','Pa','Dha♭','Ni','Sa′'],hindi:['सा','रे॒','ग','म','प','ध॒','नि','सा′'],offsets:[0,1,4,5,7,8,11,12]},
+ kafi:{name:'Raag Kafi',thaat:'Kafi',jati:'Sampurna–Sampurna',vadi:'Pa',samvadi:'Sa',time:'Night',aroha:'Sa Re ga Ma Pa Dha ni Sa′',avaroha:'Sa′ ni Dha Pa Ma ga Re Sa',pakad:'Sa Re ga Ma · Pa · Ma ga Re Sa',names:['Sa','Re','Ga♭','Ma','Pa','Dha','Ni♭','Sa′'],hindi:['सा','रे','ग॒','म','प','ध','नि॒','सा′'],offsets:[0,2,3,5,7,9,10,12]},
+ durga:{name:'Raag Durga',thaat:'Bilawal',jati:'Audav–Audav',vadi:'Ma',samvadi:'Sa',time:'First prahar of night',aroha:'Sa Re Ma Pa Dha Sa′',avaroha:'Sa′ Dha Pa Ma Re Sa',pakad:'Ma Re Sa · Dha Sa′ · Dha Pa · Ma Re Sa',names:['Sa','Re','Ma','Pa','Dha','Sa′'],hindi:['सा','रे','म','प','ध','सा′'],offsets:[0,2,5,7,9,12]},
+ malkauns:{name:'Raag Malkauns',thaat:'Bhairavi',jati:'Audav–Audav',vadi:'Ma',samvadi:'Sa',time:'Late night',aroha:'Sa ga Ma dha ni Sa′',avaroha:'Sa′ ni dha Ma ga Sa',pakad:'ga Ma dha · ni dha Ma · ga Ma ga Sa',names:['Sa','Ga♭','Ma','Dha♭','Ni♭','Sa′'],hindi:['सा','ग॒','म','ध॒','नि॒','सा′'],offsets:[0,3,5,8,10,12]}
+};
+let activeRaga='shuddha',swaraNames=ragaProfiles.shuddha.names,swaraHindi=ragaProfiles.shuddha.hindi;
 const alankarPatterns=[
  [0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],
  [0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],
@@ -184,11 +192,13 @@ const alankarPatterns=[
  [0,2,1,3,2,4,3,5,4,6,5,7,7,5,6,4,5,3,4,2,3,1,2,0],
  [0,1,3,2,4,3,5,4,6,5,7,6,7,5,6,4,5,3,4,2,3,1,2,0]
 ];
-const sargamOffsets=[0,2,4,5,7,9,11,12];
+let sargamOffsets=ragaProfiles.shuddha.offsets;
 let currentSwaraIndex=0,currentVocalNote={name:'Sa',label:'C♯4',hz:277.18,midi:61};
 function midiHz(midi){return 440*Math.pow(2,(midi-69)/12)}
 function noteLabel(midi){const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];return names[(midi%12+12)%12]+(Math.floor(midi/12)-1)}
 function currentSwaraNotes(){const base=Number($('saScale').value)+12;return swaraNames.map((name,i)=>{const midi=base+sargamOffsets[i];return {name,label:noteLabel(midi),midi,hz:midiHz(midi),index:i}})}
+function selectRaga(key){const profile=ragaProfiles[key]||ragaProfiles.bhupali;activeRaga=key;swaraNames=profile.names;swaraHindi=profile.hindi;sargamOffsets=profile.offsets;currentSwaraIndex=0;renderSwaraGrid();const details=$('raagDetails');if(details){details.style.display='block';details.textContent=profile.name+' · Thaat: '+profile.thaat+' · Jati: '+profile.jati+' · Vadi: '+profile.vadi+' · Samvadi: '+profile.samvadi+' · Time: '+profile.time+'. Aaroh: '+profile.aroha+'. Avroh: '+profile.avaroha+'. Pakad: '+profile.pakad+'.';}}
+function activeAlankarPatterns(){const n=swaraNames.length,up=Array.from({length:n},(_,i)=>i);return [up.concat(up.slice(0,-1).reverse()),up.flatMap((v,i)=>i?[v,v]:[v]),Array.from({length:Math.max(0,n-2)},(_,i)=>[i,i+1,i+2]).flat(),Array.from({length:Math.max(0,n-3)},(_,i)=>[i,i+1,i+2,i+3]).flat(),up.flatMap((v,i)=>i?[v,i-1]:[v])];}
 function renderSwaraGrid(){
  const notes=currentSwaraNotes();$('swaraGrid').innerHTML='';
  notes.forEach((note,i)=>{const b=document.createElement('button');b.type='button';b.className='swara-card'+(i===currentSwaraIndex?' active':'');b.innerHTML='<strong>'+swaraHindi[i]+'</strong><span>'+note.name+'</span><small>'+note.label+' · '+note.hz.toFixed(1)+' Hz</small>';b.addEventListener('click',()=>selectSwara(i,true));$('swaraGrid').append(b);});
@@ -203,7 +213,7 @@ async function teacherGuideSwara(index=currentSwaraIndex){
  await speakTeacherGuidance(prompt,'Practise '+note.name+' now.');
 }
 async function teacherGuideAlankar(){
- const patternIndex=Number($('alankarSelect').value)||0,indices=alankarPatterns[patternIndex],names=indices.map(i=>swaraNames[i]);
+ const patterns=activeAlankarPatterns(),patternIndex=Math.min(Number($('alankarSelect').value)||0,patterns.length-1),indices=patterns[patternIndex],names=indices.map(i=>swaraNames[i]);
  $('sargamText').textContent='Teacher demonstration: Alankar '+(patternIndex+1)+'. Listen to the pattern, then sing it slowly. '+names.join(' · ');
  await playSargamSequence(indices);
  const prompt='You are teaching Hindustani vocal Alankar '+(patternIndex+1)+' to a beginner. The exact swara sequence is: '+names.join(' ')+'. In '+selectedLanguageName()+', explain the pattern in small steps, tell the student to listen first and sing each note clearly in order, keep equal duration and a relaxed voice, then repeat slowly. Ask the student to practise. Do not claim to hear or grade the phrase. Mention that individual held notes can be checked one at a time.';
@@ -245,9 +255,9 @@ async function playSargamSequence(indices){
  }catch(e){$('sargamText').textContent='Playback error: '+e.message}
 }
 async function playVoiceReferenceThenGuide(indices){await playSargamSequence(indices)}
-$('playAaroh').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);
-$('playAvroh').onclick=()=>playSargamSequence([7,6,5,4,3,2,1,0]);
-$('playAlankar').onclick=()=>playSargamSequence(alankarPatterns[Number($('alankarSelect').value)||0]);
+$('playAaroh').onclick=()=>playSargamSequence(Array.from({length:swaraNames.length},(_,i)=>i));
+$('playAvroh').onclick=()=>playSargamSequence(Array.from({length:swaraNames.length},(_,i)=>swaraNames.length-1-i));
+$('playAlankar').onclick=()=>{const p=activeAlankarPatterns();playSargamSequence(p[Math.min(Number($('alankarSelect').value)||0,p.length-1)]);};
 $('saScale').onchange=()=>{renderSwaraGrid();$('sargamText').textContent='Sa changed. The note targets and Hz values have been recalculated.'};
 function estimatePitch(buffer,sampleRate){
  let energy=0;for(let i=0;i<buffer.length;i++)energy+=buffer[i]*buffer[i];if(Math.sqrt(energy/buffer.length)<.012)return null;
@@ -258,10 +268,11 @@ function estimatePitch(buffer,sampleRate){
 let guidedSargamFlow=[],guidedSargamIndex=0,guidedSargamActive=false;
 function buildGuidedSargamFlow(){
  const flow=[];
- [0,1,2,3,4,5,6,7].forEach(i=>flow.push({phase:'Individual swara',index:i,sequence:'Swaras'}));
- [0,1,2,3,4,5,6,7].forEach(i=>flow.push({phase:'Aaroh',index:i,sequence:'Aaroh'}));
- [7,6,5,4,3,2,1,0].forEach(i=>flow.push({phase:'Avroh',index:i,sequence:'Avroh'}));
- alankarPatterns.slice(0,4).forEach((pattern,p)=>pattern.forEach(i=>flow.push({phase:'Alankar '+(p+1),index:i,sequence:'Alankar '+(p+1)})));
+ const up=Array.from({length:swaraNames.length},(_,i)=>i),down=up.slice().reverse();
+ up.forEach(i=>flow.push({phase:'Individual swara',index:i,sequence:'Swaras'}));
+ up.forEach(i=>flow.push({phase:'Aaroh',index:i,sequence:'Aaroh'}));
+ down.forEach(i=>flow.push({phase:'Avroh',index:i,sequence:'Avroh'}));
+ activeAlankarPatterns().slice(0,4).forEach((pattern,p)=>pattern.forEach(i=>flow.push({phase:'Alankar '+(p+1),index:i,sequence:'Alankar '+(p+1)})));
  return flow;
 }
 function showGuidedSargamStep(){
@@ -292,6 +303,7 @@ async function startGuidedSargam(){
  await speakGuidedSargam('Begin with Sa. Ask the student to press the visible Play Sa button, listen carefully, and then sing only Sa steadily for two seconds. Do not mention any other swara yet.');
 }
 async function speakGuidedSargam(instruction){
+ const profile=ragaProfiles[activeRaga];instruction='Selected Raag: '+profile.name+'. Aaroh: '+profile.aroha+'. Avroh: '+profile.avaroha+'. Pakad: '+profile.pakad+'. '+instruction;
  const fallback='Listen to the reference note. Press Play, then sing only this note steadily for two seconds.';
  if(!chatSession){$('lessonText').textContent=fallback;read(fallback);return;}
  try{
@@ -335,6 +347,7 @@ function startPitchCheck(){
   };tick();
  }).catch(e=>{$('pitchResult').textContent='Microphone error: '+e.message;stopPitchCheck()});
 }
+function playSingingDemo(){const audio=$('amolVoiceAudio');if(!audio){$('chatStatus').textContent='Recorded singing sample is unavailable.';return;}const panel=$('amolVoiceReference');panel.style.display='block';audio.currentTime=0;audio.play().then(()=>{$('chatStatus').textContent='Playing the recorded human voice sample. This is not a separate sung demonstration for every swara.';}).catch(e=>{$('chatStatus').textContent='Tap the audio player to start the recorded sample: '+e.message;});}
 function stopPitchCheck(){pitchCheckActive=false;if(pitchCheckFrame)cancelAnimationFrame(pitchCheckFrame);pitchCheckFrame=0;try{pitchCheckStream?.getTracks().forEach(t=>t.stop())}catch{}pitchCheckStream=null;pitchCheckAnalyser=null;pitchCheckBuffer=null;const b=$('pitchCheck');if(b)b.textContent=guidedSargamActive?'🎤 Sing '+currentVocalNote.name:'🎤 Sing & check pitch'}
 function waitForVoices(synth,timeout=1200){return new Promise(resolve=>{const existing=synth.getVoices();if(existing.length)return resolve(existing);let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',changed);resolve(synth.getVoices()||[])};const changed=()=>finish();synth.addEventListener?.('voiceschanged',changed);setTimeout(finish,timeout);});}
 let ttsAudioContext=null,ttsMediaDestination=null,ttsStreamAttached=false,ttsCurrentSource=null,ttsCooldownUntil=0;
@@ -459,11 +472,38 @@ function refreshChatSession(){if(!ai)return;chatModel=getGenerativeModel(ai,{mod
 const saved=getConfig();const conf=saved.apiKey?saved:DEFAULT_FIREBASE_CONFIG;for(const k of Object.keys(conf))if($(k))$(k).value=conf[k]||'';const aiReady=setupAI(conf);load3DTeacher();if(aiReady){status('Firebase AI connection initialized. Choose a lesson or start voice conversation.');$('chatStatus').textContent='AI connected. Choose a subject and start voice conversation.';}else{$('chatStatus').textContent='AI setup failed: '+(window.__mmAiInitError?.message||'Check Firebase App Check settings and web app configuration.');}
 $('saveConfig').onclick=saveConfig;$('clearConfig').onclick=()=>{localStorage.removeItem('mmacademy-firebase-config');location.reload()};
 $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher language set to '+$('voiceLang').selectedOptions[0].text+'. Start a new conversation for the change to apply.';});
-$('subject').addEventListener('change',()=>{refreshChatSession();activeSteps=[];updateStepPanel();$('sargamPractice').style.display='none';$('amolVoiceReference').style.display='none';$('vocalScale').style.display='none';$('lessonText').textContent='Subject changed. Press Start guided lesson to begin the first step.';$('chatStatus').textContent='Teacher switched to '+$('subject').selectedOptions[0].text+'.';});
+$('subject').addEventListener('change',()=>{activeSteps=[];updateStepPanel();$('sargamPractice').style.display='none';$('amolVoiceReference').style.display='none';$('vocalScale').style.display='none';const isRaga=$('subject').value==='hindustani';$('raagPicker').style.display=isRaga?'flex':'none';$('raagDetails').style.display=isRaga?'block':'none';if(isRaga){$('raagSelect').value='bhupali';selectRaga('bhupali');}else if($('subject').value==='singing'){selectRaga('shuddha');}$('lessonText').textContent='Subject changed. Press Start guided lesson to begin the first step.';$('chatStatus').textContent='Teacher switched to '+$('subject').selectedOptions[0].text+'.';refreshChatSession();});
+$('raagSelect').addEventListener('change',()=>{selectRaga($('raagSelect').value);refreshChatSession();$('chatStatus').textContent='Selected '+ragaProfiles[activeRaga].name+'. Swara targets updated.';});
 function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
 $('toggleTeacherVideo').onclick=()=>{const hidden=document.body.classList.toggle('teacher-video-hidden');$('toggleTeacherVideo').textContent=hidden?'Show teacher video':'Hide teacher video · keep audio';$('toggleTeacherVideo').setAttribute('aria-pressed',String(hidden));};
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
-$('begin').onclick=async()=>{const subject=$('subject').value;activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;document.getElementById('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';document.getElementById('amolVoiceReference').style.display='none';document.getElementById('vocalScale').style.display='none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();await startGuidedSargam();return;}await teachCurrentStep();};
+$('begin').onclick=async()=>{
+ const subject=$('subject').value;
+ if(subject==='hindustani'){selectRaga($('raagSelect').value);refreshChatSession();}else if(subject==='singing'){selectRaga('shuddha');refreshChatSession();}
+ const profile=ragaProfiles[activeRaga];
+ activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();
+ if(subject==='hindustani'){
+  activeSteps=[
+   ["Raag identity and grammar",profile.name+". Thaat: "+profile.thaat+". Jati: "+profile.jati+". Vadi: "+profile.vadi+". Samvadi: "+profile.samvadi+". Traditional performance time: "+profile.time+". Learn the character and rules before singing."],
+   ["Aaroh",profile.aroha+". Learn the ascending movement slowly, observing the Raag's permitted swaras."],
+   ["Avroh",profile.avaroha+". Learn the descending movement and the characteristic note movements."],
+   ["Pakad and Chalan",profile.pakad+". Repeat the signature phrase gently and understand how it identifies the Raag."],
+   ["Swara intonation","Practise every permitted swara in the selected tonic scale. Listen to its reference tone, sing it steadily, and use the microphone pitch meter for individual notes."],
+   ["Alankar and Paltas","Build note patterns using only the selected Raag's swaras. Start slowly, keep even note lengths, and increase speed only after accurate intonation."],
+   ["Alaap and Taan","Develop a short, slow alaap using the Raag's grammar, then practise simple taan patterns without introducing forbidden notes."],
+   ["Bandish and performance","Study a suitable bandish, its taal and mukhda, then practise a short presentation that preserves the Raag's identity."]
+  ];
+  $('raagPracticeTitle').textContent=profile.name+' · Sur practice';
+ }
+ activeStep=0;activeAdvanced=false;
+ $('sargamPractice').style.display=(subject==='singing'||subject==='hindustani')?'block':'none';
+ $('amolVoiceReference').style.display='none';$('vocalScale').style.display='none';
+ $('startRaagPractice').style.display=subject==='hindustani'?'inline-flex':'none';
+ if(subject==='singing'){renderSwaraGrid();await startGuidedSargam();return;}
+ if(subject==='hindustani'){renderSwaraGrid();await teachCurrentStep();return;}
+ await teachCurrentStep();
+};
+$('startRaagPractice').onclick=async()=>{guidedSargamIndex=0;await startGuidedSargam();};
 $('readLesson').textContent='🔊 Read latest reply aloud';$('readLesson').onclick=()=>read(lastSpokenText||lastLesson||$('lessonText').textContent);
 $('repeatStep').onclick=()=>teachCurrentStep();
 $('previousStep').onclick=()=>{if(activeStep>0){activeStep--;teachCurrentStep();}};
@@ -472,7 +512,10 @@ $('advancedStep').onclick=()=>{activeAdvanced=true;const subject=$('subject').va
 
 $('playSampleNote').onclick=()=>playSampleNote(currentVocalNote);
 $('playSingingDemo').onclick=playSingingDemo;
-$('pitchCheck').onclick=startPitchCheck;$('playTarget').onclick=()=>playSampleNote(currentVocalNote);$('teacherSwara').onclick=()=>teacherGuideSwara(currentSwaraIndex);$('teacherAlankar').onclick=teacherGuideAlankar;$('playScale').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);$('stopScale').onclick=()=>{if(sampleNoteContext)sampleNoteContext.suspend();$('sargamText').textContent='Reference playback stopped.';};renderSwaraGrid();
+$('pitchCheck').onclick=startPitchCheck;$('playTarget').onclick=()=>playSampleNote(currentVocalNote);$('teacherSwara').onclick=()=>teacherGuideSwara(currentSwaraIndex);$('teacherAlankar').onclick=teacherGuideAlankar;$('playScale').onclick=()=>playSargamSequence(Array.from({length:swaraNames.length},(_,i)=>i));$('stopScale').onclick=()=>{if(sampleNoteContext)sampleNoteContext.suspend();$('sargamText').textContent='Reference playback stopped.';};renderSwaraGrid();
+$('raagSelect').value='bhupali';
+$('raagPicker').style.display=$('subject').value==='hindustani'?'flex':'none';
+$('raagDetails').style.display=$('subject').value==='hindustani'?'block':'none';
 window.addEventListener('beforeunload',stopPitchCheck);
 $('quiz').onclick=async()=>{const q={singing:'Why do we relax our shoulders before singing?',hindustani:'What is the first swara called?',carnatic:'Which swara comes after Ma?',guitar:'What are the guitar strings from thickest to thinnest?',bass:'What are the four standard bass strings?',keyboard:'Which white key is immediately to the left of two black keys?',harmonium:'Why should harmonium bellows move steadily?',drums:'What is the steady pulse in music called?',tabla:'Which tabla drum is usually played with the right hand?',violin:'Which is the highest open violin string?',flute:'Why is a steady air stream important?',theory:'Which note follows G in the repeating musical note names?',western:'How many different letter names are in the C major scale?',composition:'What is a musical motif?',songwriting:'What is the hook of a song?',production:'Why do we separate sounds onto tracks?',engineering:'What happens when an audio signal clips?'}[$('subject').value]||'What is one important beginner skill in this subject?';try{const localized=await localizeSpeechText(q,selectedLanguageName(),$('voiceLang').value);$('lessonText').textContent=localized;read(localized)}catch(e){$('chatStatus').textContent='Question translation failed: '+(e.message||e)}};
 async function sendQuestion(question,autoVoice=false){
