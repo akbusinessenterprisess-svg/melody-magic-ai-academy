@@ -262,84 +262,40 @@ function selectedLanguageName(){
  return names[$('voiceLang').value]||'English';
 }
 async function localizeSpeechText(text,languageName,languageCode){
- const source=String(text||'').trim();
- if(!source)return source;
- const devanagari=/[\u0900-\u097F]/.test(source);
- if(languageCode==='en-US'&&!devanagari)return source;
- if((languageCode==='hi-IN'||languageCode==='mr-IN')&&devanagari)return source;
- const script=languageCode==='en-US'?'Write entirely in natural English using Latin script. Do not leave Hindi words or Hindi sentences.':languageCode==='hi-IN'||languageCode==='mr-IN'?'Write entirely in Devanagari (देवनागरी), not English letters.':languageCode==='ur-PK'?'Write in Urdu script.':'Write in the normal native script used for '+languageName+'.';
- const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:'You are the language renderer for a music-teaching app. Your only task is to translate the complete input into '+languageName+' ('+languageCode+'). '+script+' Translate every sentence, instruction, greeting and question. Do not answer the content, summarize it, explain your translation, or leave English sentences behind except unavoidable music terms. Return only the finished translation.',generationConfig:{maxOutputTokens:512,temperature:0.1}});
- const request='Translate this entire teacher message into '+languageName+' ('+languageCode+'). '+script+' Preserve its full meaning and friendly teaching tone. Output only the translation.\\n\\n'+source;
- let result=await translator.generateContent(request);
- let translated=result.response.text().trim();
- if(!translated)throw new Error('Translation returned an empty reply for '+languageName+'.');
- if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\u0900-\u097F]/.test(translated)){
-  result=await translator.generateContent(request+'\\nIMPORTANT: The previous output was not in Devanagari. The complete answer MUST be written in Devanagari script.');
-  translated=result.response.text().trim();
- }
- if(languageCode==='en-US'&&/[\u0900-\u097F]/.test(translated))throw new Error('English translation still contains Hindi script. Please retry.');
- if((languageCode==='hi-IN'||languageCode==='mr-IN')&&!/[\u0900-\u097F]/.test(translated))throw new Error(languageName+' translation did not return Devanagari text. Please try again.');
- return translated;
+ // The teacher model is already instructed to answer in the selected language.
+ // Avoid a second translation request so each lesson reply is fast.
+ return String(text||'').trim();
 }
+
 let nativeSpeechRun=0,teacherAudioFallback=null;
-async function read(text,onDone){
+function read(text,onDone){
  const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
- const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US',languageName=selectedLanguageName();
- $('chatStatus').textContent='Preparing '+(gender==='female'?'female':'male')+' teacher voice…';
- $('visual')?.classList.remove('talking');
+ const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US';
  try{
-  if(!ai)throw new Error('AI voice service is not connected.');
-  const voiceName=gender==='female'?'Aoede':'Charon';
-  const tts=getGenerativeModel(ai,{model:'gemini-3.8-flash-tts',generationConfig:{
-   responseModalities:[ResponseModality.AUDIO],
-   speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}},languageCode:lang}
-  }});
-  const speechStyle=(gender==='female'?'Adult female teacher voice. ':'Adult male teacher voice, clearly masculine and warm. ')+'Speak fluent, natural '+languageName+' with native pronunciation, warm human teaching expression, clear pacing and natural pauses. Do not switch to Hindi unless Hindi is selected.';
-  const result=await tts.generateContent(speechStyle+'\\n\\n'+spoken);if(run!==nativeSpeechRun)return;
-  const parts=result.response?.candidates?.[0]?.content?.parts||[];
-  const audioPart=parts.find(p=>p.inlineData?.data&&String(p.inlineData.mimeType||'').startsWith('audio/'));
-  if(!audioPart)throw new Error('The speech service returned no audio.');
-  const raw=atob(audioPart.inlineData.data),bytes=new Uint8Array(raw.length);
-  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-  const blob=new Blob([bytes],{type:audioPart.inlineData.mimeType||'audio/wav'});
-  $('chatStatus').textContent=(gender==='female'?'Female':'Male')+' teacher speaking · '+languageName;
-  if(avatar3d?.speak){
-   await avatar3d.speak(blob);
-  }else{
-   const url=URL.createObjectURL(blob),player=new Audio(url);teacherAudioFallback=player;
-   await new Promise((resolve,reject)=>{player.onended=resolve;player.onerror=()=>reject(new Error('Audio playback failed.'));player.play().catch(reject);});
-   URL.revokeObjectURL(url);teacherAudioFallback=null;
+  if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)throw new Error('Built-in speech is not supported in this browser.');
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(spoken);
+  utterance.lang=lang;utterance.rate=0.94;utterance.pitch=gender==='female'?1.08:0.92;
+  const voices=window.speechSynthesis.getVoices()||[];
+  const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
+  if(matching.length){
+   const genderHint=gender==='female'?/female|woman|zira|samantha|susan|karen|heera|veena/i:/male|man|david|mark|daniel/i;
+   utterance.voice=matching.find(v=>genderHint.test(v.name))||matching[0];
   }
-  if(run!==nativeSpeechRun)return;
-  $('chatStatus').textContent='Teacher finished speaking.';onDone?.();
+  utterance.onstart=()=>{$('chatStatus').textContent='Teacher speaking…';$('visual')?.classList.add('talking');};
+  utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
+  utterance.onerror=(event)=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Voice playback failed ('+(event.error||'unknown')+'). Press Read lesson aloud.';onDone?.();};
+  $('chatStatus').textContent='Starting teacher voice…';
+  window.speechSynthesis.speak(utterance);
+  // Chrome can leave speech queued; resume it immediately if paused.
+  if(window.speechSynthesis.paused)window.speechSynthesis.resume();
  }catch(err){
-  if(run!==nativeSpeechRun)return;
-  console.warn('Gemini teacher TTS unavailable; using device speech:',err);
-  try{
-   if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)throw new Error('This browser has no built-in speech voice.');
-   window.speechSynthesis.cancel();
-   const utterance=new SpeechSynthesisUtterance(spoken);
-   utterance.lang=lang;
-   utterance.rate=0.92;
-   utterance.pitch=gender==='female'?1.12:0.88;
-   const voices=await waitForVoices(window.speechSynthesis,900);
-   const base=lang.split('-')[0].toLowerCase();
-   const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(base));
-   if(matching.length){
-    const genderHint=gender==='female'?/female|woman|zira|samantha|susan|karen|google हिन्दी|heera|veena/i:/male|man|david|mark|daniel|google हिन्दी/i;
-    utterance.voice=matching.find(v=>genderHint.test(v.name))||matching[0];
-   }
-   $('chatStatus').textContent='Teacher speaking · device voice ('+languageName+')';
-   utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
-   utterance.onerror=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Device speech could not play. Tap Read lesson aloud to retry.';onDone?.();};
-   window.speechSynthesis.speak(utterance);
-  }catch(fallbackError){
-   console.error('Device speech fallback failed:',fallbackError);
-   $('chatStatus').textContent='Teacher text is ready. Audio is temporarily unavailable; try Read lesson aloud.';
-   onDone?.();
-  }
+  console.error('Teacher speech failed:',err);
+  $('chatStatus').textContent='Teacher voice unavailable in this browser. Try Chrome device speech settings.';
+  onDone?.();
  }
 }
+
 function addMsg(who,text,cls=''){const div=document.createElement('div');div.className='msg '+cls;div.textContent=who+': '+text;$('chat').append(div);$('chat').scrollTop=$('chat').scrollHeight}
 function getConfig(){try{return JSON.parse(localStorage.getItem('mmacademy-firebase-config')||'{}')}catch{return {}}}
 function saveConfig(){const conf={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim(),storageBucket:$('storageBucket').value.trim(),messagingSenderId:$('messagingSenderId').value.trim()};if(!conf.apiKey||!conf.projectId||!conf.appId){status('Please enter apiKey, projectId and appId.');return false;}localStorage.setItem('mmacademy-firebase-config',JSON.stringify(conf));if(setupAI(conf)){status('Firebase config saved. AI teacher initialized.');return true;}return false}
