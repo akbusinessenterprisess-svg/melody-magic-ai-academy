@@ -284,9 +284,19 @@ function read(text,onDone){
    const utterance=new SpeechSynthesisUtterance(spoken);
    const voices=synth.getVoices()||[];
    const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
-   const genderHint=gender==='female'?/female|woman|zira|samantha|susan|karen|heera|veena|google हिन्दी/i:/male|man|david|mark|daniel|google हिन्दी/i;
-   const selected=matching.find(v=>genderHint.test(v.name))||matching.find(v=>v.default)||matching[0];
-   if(selected)utterance.voice=selected;
+   const femaleVoiceName=/\b(female|woman|zira|samantha|susan|karen|heera|veena|kalpana|hazel|aria|jenny|sara|eva|google हिन्दी female)\b/i;
+   const maleVoiceName=/\b(male|man|david|mark|daniel|guy|james|richard|george|aaron|hemant|madhur|ravi|prabhat|google हिन्दी male)\b/i;
+   const pool=matching.length?matching:voices;
+   let selected=gender==='male'
+    ?pool.find(v=>maleVoiceName.test(v.name)&&!femaleVoiceName.test(v.name))
+    :pool.find(v=>femaleVoiceName.test(v.name));
+   if(!selected&&gender==='male')selected=pool.find(v=>!femaleVoiceName.test(v.name)&&!/(female|woman)/i.test(v.name));
+   if(!selected&&gender==='female')selected=pool.find(v=>femaleVoiceName.test(v.name));
+   if(!selected){
+    $('chatStatus').textContent='No '+gender+' voice is installed for '+lang+'. Install a matching '+gender+' voice in Windows Settings > Time & language > Speech.';
+    onDone?.();return;
+   }
+   utterance.voice=selected;
    utterance.lang=lang;utterance.rate=0.90;utterance.pitch=1.0;utterance.volume=1;
    utterance.onstart=()=>{$('chatStatus').textContent='Teacher speaking…';$('visual')?.classList.add('talking');};
    utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('visual')?.classList.remove('talking');$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
