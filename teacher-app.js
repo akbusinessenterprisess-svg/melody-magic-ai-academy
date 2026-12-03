@@ -1,4 +1,3 @@
-import {auth,onAuthStateChanged,db,doc,getDoc,setDoc,serverTimestamp} from './firebase.js';
 let TalkingAvatar=null,AVATARS=null;
 let initializeApp,initializeAppCheck,ReCaptchaEnterpriseProvider,getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality;
 let firebaseModulesReady=false;
@@ -19,58 +18,6 @@ try{
 }
 if(firebaseModulesReady){
 const $=id=>document.getElementById(id);
-let trialAccess=false;
-async function checkStudentTrial(){
- const gate=document.createElement('section');
- gate.id='trialGate';
- gate.className='panel';
- gate.style.cssText='max-width:760px;margin:18px auto;padding:22px;border:1px solid #f5c542;border-radius:14px;background:#15110b;color:#f7f2e8';
- const layout=document.querySelector('.layout'),config=document.querySelector('.config');
- const lock=(heading,message,link=true)=>{
-  if(layout)layout.hidden=true;
-  if(config)config.hidden=true;
-  gate.innerHTML='<h2 style="color:#f5c542;margin-top:0">'+heading+'</h2><p>'+message+'</p>'+(link?'<a class="btn primary" href="./account.html">Sign in / Create account</a>':'');
-  if(!gate.isConnected)document.querySelector('main')?.insertBefore(gate,layout||config||null);
- };
- onAuthStateChanged(auth,user=>{
-  if(!user&&trialAccess){
-   trialAccess=false;
-   lock('Sign in required','Please sign in again to use your AI Teacher trial.');
-  }
- });
- try{
-  const user=await new Promise(resolve=>{const unsub=onAuthStateChanged(auth,u=>{unsub();resolve(u)});});
-  if(!user){lock('Sign in to start your free trial','Create a student account or sign in to begin your 3-day AI Teacher trial.');return;}
-  const ref=doc(db,'userTrials',user.uid);
-  let snap=await getDoc(ref);
-  if(!snap.exists()){
-   try{await setDoc(ref,{startedAt:serverTimestamp()});}catch(writeError){
-    snap=await getDoc(ref);
-    if(!snap.exists())throw writeError;
-   }
-   snap=await getDoc(ref);
-  }
-  const started=snap.data()?.startedAt?.toMillis?.();
-  if(!started)throw new Error('Trial start date is not available.');
-  const expires=started+72*60*60*1000;
-  const remaining=expires-Date.now();
-  if(remaining<=0){lock('Your 3-day trial has expired.','Your 3-day trial has expired. Subscribe to continue.',false);return;}
-  trialAccess=true;
-  const hours=Math.ceil(remaining/3600000);
-  setTimeout(()=>{
-   trialAccess=false;
-   lock('Your 3-day trial has expired.','Your 3-day trial has expired. Subscribe to continue.',false);
-  },remaining);
-  const note=document.createElement('p');
-  note.className='small';
-  note.style.cssText='color:#f5c542;text-align:center;margin:10px 0';
-  note.textContent='Free AI Teacher trial active · '+hours+' hour'+(hours===1?'':'s')+' remaining';
-  document.querySelector('main')?.insertBefore(note,layout||null);
- }catch(error){
-  lock('AI Teacher access unavailable','We could not verify your trial. Please try again. '+(error.message||''),true);
- }
-}
-checkStudentTrial();
 const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:e0fdbe2108743381439656",measurementId:"G-VMJDT9D9HS"};let gender='male',app=null,appCheck=null,ai=null,chatModel=null,chatSession=null,lastLesson='',speechRec=null,voiceMode=false,voiceProcessing=false,SpeechRecognitionCtor=null,liveSession=null,liveController=null,avatar3d=null,liveAudioContext=null,liveMicStream=null,liveMicSource=null,liveProcessor=null,liveMuteNode=null,liveOutput=null,liveReceiveTask=null,liveNextPlayTime=0;
 const APP_CHECK_SITE_KEY='6Ld7ozguAAAAAMkIK3UdjQxmyvGKNib1UYnENIVa';
 const lessons={

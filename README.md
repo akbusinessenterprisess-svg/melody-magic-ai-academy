@@ -10,19 +10,19 @@
 Open `account.html` to create an email/password account or sign in. Student Hub can then sync progress to that student's private Firestore document. The Firebase web configuration in `firebase.js` is intended for browser use; never add service-account credentials or private API secrets to this repository.
 
 ## Important
-The AI Teacher uses Firebase AI Logic with Gemini 3.8 Flash for text lessons and Gemini Live API (`gemini-3.1-flash-live-preview`) for real-time, bidirectional voice conversation. Live API is a Preview feature and requires microphone permission, a supported browser, Firebase App Check and the Gemini Developer API. The on-screen CSS avatar is an illustration; it is not a real human video avatar. GitHub Pages serves the front end; Firebase supplies AI access, authentication and student progress storage.
+The AI Teacher frontend currently uses Firebase AI Logic with `gemini-3.5-flash-lite` for text chat and `gemini-3.1-flash-live-preview` for experimental real-time voice. The separate Cloudflare Worker sample is not wired into the live teacher page. Live API is a Preview feature and requires microphone permission, a supported browser, Firebase App Check and the Gemini Developer API. The on-screen CSS avatar is an illustration; it is not a real human video avatar. Firebase Hosting serves the current academy domain; the GitHub Pages deployment is retained as a secondary deployment. Firebase supplies authentication and Firestore; AI availability depends on App Check and Google AI project configuration.
 
 ## Current public website features
 - Public home page, starter course pages, Music Classroom, Practice Studio and AI Music Lab.
-- Student email/password accounts use Firebase Authentication.
+- Student email/password and Google accounts use Firebase Authentication. A 3-day demo record starts on first successful sign-in; subscription records are read-only to students.
 - Student progress cloud sync uses Firestore collection `studentProgress`; the included `firestore.rules` restricts each student to their own UID document.
 - Instrument Lab is an interactive browser prototype for keyboard notes and guitar chord/string practice.
 - Privacy, Terms, Payments & Refunds, and Contact pages are linked from the home page.
 
 ## Commercial launch status (important)
-This repository is a learning-site prototype, not yet a complete paid academy. There is no payment gateway or paid-enrolment entitlement flow. Do not collect course payments through this site until a payment provider, server-side payment verification, refund process, and protected course access have been implemented and tested.
+This is still a prototype for commercial access. The 3-day demo starts on first successful sign-in. Student learning pages use a shared browser access check and Firestore subscription records that students cannot edit. Manual plan enquiries are linked to WhatsApp; there is not yet a payment gateway or automatic payment verification. Static HTML lesson files are not strong content protection because a technically skilled visitor can bypass a browser-only gate. Before commercial launch, serve paid lesson content through a trusted backend and implement payment verification plus admin activation.
 
-The AI Teacher now includes a Gemini Live audio path and a browser speech-recognition fallback. Firebase's Live API SDK integration is Preview, and a connection can be limited to about 10 minutes; audio-only session context is limited to about 15 minutes. The CSS avatar does not yet lip-sync to the generated Live audio. Do not advertise a fully working real-time human video instructor or automatic performance grading until those features have been implemented and tested end to end.
+The AI Teacher uses Firebase AI Logic and Gemini Live preview features. Availability, quotas and billing depend on the Firebase and Google AI project settings. The teacher can speak and provide synthetic note references; do not advertise generated human singing or automatic performance grading unless separately implemented and tested.
 
 ## Before accepting commercial students
 1. Move the commercial deployment from GitHub Pages to a host whose terms allow commercial business use (for example Firebase Hosting or another suitable provider); retain GitHub as source control.
