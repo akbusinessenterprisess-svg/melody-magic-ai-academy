@@ -20,18 +20,22 @@ try{
 if(firebaseModulesReady){
 const $=id=>document.getElementById(id);
 function setupMovableConversation(){
- const stage=$('visual');if(!stage||$('conversationFloat'))return;
- const panel=document.createElement('section');panel.id='conversationFloat';panel.className='conversation-float';
- const handle=document.createElement('div');handle.className='conversation-drag-handle';handle.textContent='☰  Conversation · drag up or down';
- const body=document.createElement('div');body.className='conversation-float-body';
- panel.append(handle,body);stage.append(panel);
+ const stage=$('visual'),videoPanel=stage?.closest('.panel'),layout=document.querySelector('.layout');
+ if(!stage||!videoPanel||!layout||$('conversationPanel'))return;
+ const group=document.createElement('div');group.id='teacherStageGroup';group.className='teacher-stage-group';
+ const conversation=document.createElement('section');conversation.id='conversationPanel';conversation.className='panel conversation-panel';
+ conversation.innerHTML='<div class="eyebrow">TEACHER CONVERSATION</div><h2>Talk with your teacher</h2>';
  const chat=$('chat'),controls=$('voiceLang')?.closest('.controls'),form=$('chatForm'),status=$('chatStatus');
- [chat,controls,form,status].forEach(node=>{if(node)body.append(node)});
- let dragging=false,startY=0,startTop=0;
- handle.addEventListener('pointerdown',e=>{dragging=true;startY=e.clientY;startTop=panel.offsetTop;handle.setPointerCapture?.(e.pointerId);e.preventDefault()});
- handle.addEventListener('pointermove',e=>{if(!dragging)return;const max=Math.max(8,stage.clientHeight-panel.offsetHeight-8);panel.style.top=Math.max(8,Math.min(max,startTop+e.clientY-startY))+'px'});
- const stop=()=>{dragging=false};handle.addEventListener('pointerup',stop);handle.addEventListener('pointercancel',stop);
+ [chat,controls,form,status].forEach(node=>{if(node)conversation.append(node)});
+ const drag=document.createElement('div');drag.className='video-drag-handle';drag.textContent='↕  Move teacher video + conversation';
+ stage.insertBefore(drag,stage.firstChild);
+ layout.insertBefore(group,videoPanel);group.append(videoPanel,conversation);
+ let dragging=false,startY=0,offset=0;
+ drag.addEventListener('pointerdown',e=>{dragging=true;startY=e.clientY;offset=Number(group.dataset.offset||0);drag.setPointerCapture?.(e.pointerId);e.preventDefault()});
+ drag.addEventListener('pointermove',e=>{if(!dragging)return;const next=Math.max(-160,Math.min(260,offset+e.clientY-startY));group.style.transform='translateY('+next+'px)';group.dataset.offset=String(next)});
+ const stop=()=>{dragging=false};drag.addEventListener('pointerup',stop);drag.addEventListener('pointercancel',stop);
 }
+setupMovableConversation();
 setupMovableConversation();
 let trialAccess=false;
 async function checkStudentTrial(){
