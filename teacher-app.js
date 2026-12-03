@@ -335,7 +335,7 @@ function startPitchCheck(){
   };tick();
  }).catch(e=>{$('pitchResult').textContent='Microphone error: '+e.message;stopPitchCheck()});
 }
-function stopPitchCheck(){pitchCheckActive=false;if(pitchCheckFrame)cancelAnimationFrame(pitchCheckFrame);pitchCheckFrame=0;try{pitchCheckStream?.getTracks().forEach(t=>t.stop())}catch{}pitchCheckStream=null;pitchCheckAnalyser=null;pitchCheckBuffer=null;const b=$('pitchCheck');if(b)b.textContent='🎤 Sing & check pitch'}
+function stopPitchCheck(){pitchCheckActive=false;if(pitchCheckFrame)cancelAnimationFrame(pitchCheckFrame);pitchCheckFrame=0;try{pitchCheckStream?.getTracks().forEach(t=>t.stop())}catch{}pitchCheckStream=null;pitchCheckAnalyser=null;pitchCheckBuffer=null;const b=$('pitchCheck');if(b)b.textContent=guidedSargamActive?'🎤 Sing '+currentVocalNote.name:'🎤 Sing & check pitch'}
 function waitForVoices(synth,timeout=1200){return new Promise(resolve=>{const existing=synth.getVoices();if(existing.length)return resolve(existing);let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',changed);resolve(synth.getVoices()||[])};const changed=()=>finish();synth.addEventListener?.('voiceschanged',changed);setTimeout(finish,timeout);});}
 let ttsAudioContext=null,ttsMediaDestination=null,ttsStreamAttached=false,ttsCurrentSource=null,ttsCooldownUntil=0;
 async function prepareTtsPlayback(){
