@@ -10,7 +10,7 @@
 Open `account.html` to create an email/password account or sign in. Student Hub can then sync progress to that student's private Firestore document. The Firebase web configuration in `firebase.js` is intended for browser use; never add service-account credentials or private API secrets to this repository.
 
 ## Important
-The AI Teacher uses Firebase AI Logic with Gemini 3.8 Flash for text lessons and Gemini Live API (`gemini-3.1-flash-live-preview`) for real-time, bidirectional voice conversation. Live API is a Preview feature and requires microphone permission, a supported browser, Firebase App Check and the Gemini Developer API. The on-screen CSS avatar is an illustration; it is not a real human video avatar. GitHub Pages serves the front end; Firebase supplies AI access, authentication and student progress storage.
+The AI Teacher frontend currently uses Firebase AI Logic with `gemini-3.5-flash-lite` for text chat and `gemini-3.1-flash-live-preview` for experimental real-time voice. The separate Cloudflare Worker sample is not wired into the live teacher page. Live API is a Preview feature and requires microphone permission, a supported browser, Firebase App Check and the Gemini Developer API. The on-screen CSS avatar is an illustration; it is not a real human video avatar. Firebase Hosting serves the current academy domain; the GitHub Pages deployment is retained as a secondary deployment. Firebase supplies authentication and Firestore; AI availability depends on App Check and Google AI project configuration.
 
 ## Current public website features
 - Public home page, starter course pages, Music Classroom, Practice Studio and AI Music Lab.
