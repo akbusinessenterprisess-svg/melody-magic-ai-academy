@@ -106,7 +106,7 @@ async function load3DTeacher(){
   status((gender==='female'?'Female':'Male')+' 3D teacher ready. Choose a lesson or start voice conversation.');
  }catch(e){avatar3d=null;container.innerHTML='<div style="padding:16px;color:#f5c542;text-align:center">3D teacher failed to load: '+(e.message||e)+'</div>';status('3D teacher error: '+(e.message||e));}
 }
-function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page can play a synthetic vowel-coloured reference tone and check the student's pitch. Never claim the tone is a natural human singing recording. For vocal exercises, guide the student to play a note from the on-page scale, sing it back, and use the pitch checker. Keep replies to 1-3 short spoken sentences.`}
+function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. Teach one small concept at a time and ask one simple practice question. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page can play Amol Kamble’s uploaded human singing reference recording, followed by electronic pitch-guide notes, and check the student's pitch. Never claim electronic tones are human singing. For vocal exercises, let the student listen to the recording, practise the phrase with the electronic guide, sing it back, and use the pitch checker. Keep replies to 1-3 short spoken sentences.`}
 function status(msg){$('status').textContent=msg}
 let sampleNoteContext=null;
 let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckAnalyser=null,pitchCheckBuffer=null;
@@ -139,36 +139,17 @@ async function playSampleNote(note=currentVocalNote){
   $('chatStatus').textContent='Reference tone: '+note.name+' ('+note.label+', '+Math.round(note.hz)+' Hz). Sing it back and use Check my pitch.';
  }catch(e){$('chatStatus').textContent='Could not play the reference tone: '+(e.message||e);}
 }
+async function playAmolVoiceReference(){
+ const audio=$('amolVoiceAudio');
+ if(!audio)throw new Error('Amol voice recording is unavailable.');
+ audio.pause();audio.currentTime=0;
+ await audio.play();
+}
 async function playSingingDemo(){
  try{
-  const AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(!AudioCtx)throw new Error('Audio playback is not supported in this browser.');
-  if(!sampleNoteContext)sampleNoteContext=new AudioCtx();
-  const ctx=sampleNoteContext;
-  if(ctx.state==='suspended')await ctx.resume();
-  const phrase=[261.63,293.66,329.63,349.23,392,349.23,329.63,293.66,261.63];
-  const names=['Sa','Re','Ga','Ma','Pa','Ma','Ga','Re','Sa'];
-  const start=ctx.currentTime+0.08,step=0.42,duration=0.39;
-  phrase.forEach((hz,index)=>{
-   const noteStart=start+index*step;
-   const master=ctx.createGain();
-   master.gain.setValueAtTime(0.0001,noteStart);
-   master.gain.exponentialRampToValueAtTime(0.12,noteStart+0.045);
-   master.gain.setTargetAtTime(0.0001,noteStart+duration-0.07,0.035);
-   master.connect(ctx.destination);
-   for(let harmonic=1;harmonic<=10;harmonic++){
-    const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
-    osc.type='sine';osc.frequency.setValueAtTime(hz*harmonic,noteStart);
-    filter.type='lowpass';filter.frequency.value=2600;filter.Q.value=0.5;
-    const frequency=hz*harmonic;
-    const formant=Math.exp(-Math.pow((frequency-750)/420,2))+0.55*Math.exp(-Math.pow((frequency-1250)/550,2))+0.18*Math.exp(-Math.pow((frequency-2300)/700,2));
-    gain.gain.value=formant/(harmonic*1.7);
-    osc.connect(filter);filter.connect(gain);gain.connect(master);
-    osc.start(noteStart);osc.stop(noteStart+duration);
-   }
-  });
-  $('chatStatus').textContent='Teacher demo: Sa Re Ga Ma Pa Ma Ga Re Sa. This is a synthesized vocal-style tone, not a human voice. Sing it back, then check your pitch.';
- }catch(e){$('chatStatus').textContent='Could not play singing demo: '+(e.message||e);}
+  await playAmolVoiceReference();
+  $('chatStatus').textContent='Playing Amol Kamble’s original recorded singing. Listen, then practise the same swaras with the electronic pitch guide.';
+ }catch(e){$('chatStatus').textContent='Could not play Amol’s recording: '+(e.message||e);}
 }
 
 const sargamOffsets=[0,2,4,5,7,9,11,12];
@@ -200,9 +181,19 @@ async function playSargamSequence(indices){
   $('sargamText').textContent='Playing: '+indices.map(i=>sargamNames[i]).join(' · ')+'. Now sing the same phrase after the reference.';
  }catch(e){$('sargamText').textContent='Playback error: '+(e.message||e)}
 }
-$('playAaroh').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);
-$('playAvroh').onclick=()=>playSargamSequence([7,6,5,4,3,2,1,0]);
-$('playAlankar').onclick=()=>playSargamSequence(alankarPatterns[Number($('alankarSelect').value)||0]);
+async function playVoiceReferenceThenGuide(indices){
+ const audio=$('amolVoiceAudio');
+ try{
+  if(!audio)throw new Error('Amol voice recording is unavailable.');
+  audio.pause();audio.currentTime=0;
+  audio.onended=()=>{audio.onended=null;playSargamSequence(indices);};
+  await audio.play();
+  $('sargamText').textContent='First listen to Amol’s original voice recording. The electronic note guide will play after the recording ends.';
+ }catch(e){audio&&(audio.onended=null);$('sargamText').textContent='Could not play Amol’s recording: '+(e.message||e);}
+}
+$('playAaroh').onclick=()=>playVoiceReferenceThenGuide([0,1,2,3,4,5,6,7]);
+$('playAvroh').onclick=()=>playVoiceReferenceThenGuide([7,6,5,4,3,2,1,0]);
+$('playAlankar').onclick=()=>playVoiceReferenceThenGuide(alankarPatterns[Number($('alankarSelect').value)||0]);
 $('saScale').onchange=()=>{$('sargamText').textContent='Sa changed. Practice in '+$('saScale').selectedOptions[0].text+'. Aaroh and Avroh are ready.'};
 
 function estimatePitch(buffer,sampleRate){
