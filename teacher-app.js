@@ -194,6 +194,30 @@ function renderSwaraGrid(){
  notes.forEach((note,i)=>{const b=document.createElement('button');b.type='button';b.className='swara-card'+(i===currentSwaraIndex?' active':'');b.innerHTML='<strong>'+swaraHindi[i]+'</strong><span>'+note.name+'</span><small>'+note.label+' · '+note.hz.toFixed(1)+' Hz</small>';b.addEventListener('click',()=>selectSwara(i,true));$('swaraGrid').append(b);});
  selectSwara(currentSwaraIndex,false);
 }
+async function teacherGuideSwara(index=currentSwaraIndex){
+ selectSwara(index,false);
+ const note=currentVocalNote;
+ $('sargamText').textContent='Teacher demonstration: listen to '+note.name+' ('+swaraHindi[index]+'), then sing it steadily. Target '+note.label+' · '+note.hz.toFixed(1)+' Hz.';
+ await playSampleNote(note);
+ const prompt='You are teaching a beginner Hindustani vocal student. In '+selectedLanguageName()+', teach ONLY the swara '+note.name+' ('+swaraHindi[index]+'). The student target is '+note.label+' at '+note.hz.toFixed(1)+' Hz. Explain how to listen, gently produce the note, hold it steadily for 2–3 seconds, and then sing it back. Ask the student to use the microphone pitch check. Do not claim to hear or assess them yet. Keep it warm and concise, in 2–4 short sentences.';
+ await speakTeacherGuidance(prompt,'Practise '+note.name+' now.');
+}
+async function teacherGuideAlankar(){
+ const patternIndex=Number($('alankarSelect').value)||0,indices=alankarPatterns[patternIndex],names=indices.map(i=>swaraNames[i]);
+ $('sargamText').textContent='Teacher demonstration: Alankar '+(patternIndex+1)+'. Listen to the pattern, then sing it slowly. '+names.join(' · ');
+ await playSargamSequence(indices);
+ const prompt='You are teaching Hindustani vocal Alankar '+(patternIndex+1)+' to a beginner. The exact swara sequence is: '+names.join(' ')+'. In '+selectedLanguageName()+', explain the pattern in small steps, tell the student to listen first and sing each note clearly in order, keep equal duration and a relaxed voice, then repeat slowly. Ask the student to practise. Do not claim to hear or grade the phrase. Mention that individual held notes can be checked one at a time.';
+ await speakTeacherGuidance(prompt,'Now sing the Alankar slowly.');
+}
+async function speakTeacherGuidance(prompt,fallback){
+ if(!chatSession){$('chatStatus').textContent='AI teacher is not connected. The reference demonstration is still available.';return;}
+ try{
+  $('chatStatus').textContent='Your teacher is preparing the demonstration…';
+  const result=await chatSession.sendMessage(prompt);
+  const reply=await localizeSpeechText(result.response.text().trim(),selectedLanguageName(),$('voiceLang').value);
+  lastLesson=reply;$('lessonText').textContent=reply;addMsg('Teacher',reply);read(reply);
+ }catch(error){$('lessonText').textContent=fallback;$('chatStatus').textContent='Teacher guidance unavailable: '+(error.message||error);}
+}
 function selectSwara(index,play=false){
  currentSwaraIndex=Math.max(0,Math.min(7,index));currentVocalNote=currentSwaraNotes()[currentSwaraIndex];
  document.querySelectorAll('.swara-card').forEach((b,i)=>b.classList.toggle('active',i===currentSwaraIndex));
@@ -383,7 +407,7 @@ $('advancedStep').onclick=()=>{activeAdvanced=true;const subject=$('subject').va
 
 $('playSampleNote').onclick=()=>playSampleNote(currentVocalNote);
 $('playSingingDemo').onclick=playSingingDemo;
-$('pitchCheck').onclick=startPitchCheck;$('playTarget').onclick=()=>playSampleNote(currentVocalNote);$('playScale').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);$('stopScale').onclick=()=>{if(sampleNoteContext)sampleNoteContext.suspend();$('sargamText').textContent='Reference playback stopped.';};renderSwaraGrid();
+$('pitchCheck').onclick=startPitchCheck;$('playTarget').onclick=()=>playSampleNote(currentVocalNote);$('teacherSwara').onclick=()=>teacherGuideSwara(currentSwaraIndex);$('teacherAlankar').onclick=teacherGuideAlankar;$('playScale').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);$('stopScale').onclick=()=>{if(sampleNoteContext)sampleNoteContext.suspend();$('sargamText').textContent='Reference playback stopped.';};renderSwaraGrid();
 window.addEventListener('beforeunload',stopPitchCheck);
 $('quiz').onclick=async()=>{const q={singing:'Why do we relax our shoulders before singing?',hindustani:'What is the first swara called?',carnatic:'Which swara comes after Ma?',guitar:'What are the guitar strings from thickest to thinnest?',bass:'What are the four standard bass strings?',keyboard:'Which white key is immediately to the left of two black keys?',harmonium:'Why should harmonium bellows move steadily?',drums:'What is the steady pulse in music called?',tabla:'Which tabla drum is usually played with the right hand?',violin:'Which is the highest open violin string?',flute:'Why is a steady air stream important?',theory:'Which note follows G in the repeating musical note names?',western:'How many different letter names are in the C major scale?',composition:'What is a musical motif?',songwriting:'What is the hook of a song?',production:'Why do we separate sounds onto tracks?',engineering:'What happens when an audio signal clips?'}[$('subject').value]||'What is one important beginner skill in this subject?';try{const localized=await localizeSpeechText(q,selectedLanguageName(),$('voiceLang').value);$('lessonText').textContent=localized;read(localized)}catch(e){$('chatStatus').textContent='Question translation failed: '+(e.message||e)}};
 async function sendQuestion(question,autoVoice=false){
