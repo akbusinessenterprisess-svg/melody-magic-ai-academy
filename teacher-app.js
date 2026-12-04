@@ -276,20 +276,29 @@ function showGuidedSargamStep(){
  $('pitchResult').textContent='First listen to '+note.name+'. Then sing the same note for about 2 seconds.';
  $('pitchMeterFill').style.width='0%';
 }
+let guidedSargamPendingConsent=false;
 async function startGuidedSargam(){
- guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamActive=true;
- $('swaraGrid').style.display='none';
- $('playScale').parentElement.style.display='none';
- $('saScale').parentElement.style.display='none';
- $('playAaroh').parentElement.style.display='none';
- $('alankarSelect').parentElement.style.display='none';
- $('teacherSwara').style.display='none';
+ guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamActive=false;guidedSargamPendingConsent=true;
+ $('swaraGrid').style.display='grid';
+ $('playScale').parentElement.style.display='flex';
+ $('saScale').parentElement.style.display='flex';
+ $('playAaroh').parentElement.style.display='flex';
+ $('alankarSelect').parentElement.style.display='flex';
+ $('teacherSwara').style.display='inline-flex';
  $('sargamText').style.display='block';
  $('playTarget').style.display='inline-flex';
  $('pitchCheck').style.display='inline-flex';
- $('pitchCheck').disabled=false;
+ $('pitchCheck').disabled=true;
+ $('targetReadout').textContent='All Sargam keys are ready · choose your Sa scale';
+ $('pitchResult').textContent='Your teacher will guide you one swara at a time.';
+ $('sargamText').textContent='Complete harmonium keyboard: सा रे ग म प ध नि सा′. All keys remain visible. Wait for your teacher’s first instruction.';
+ await speakGuidedSargam('Greet the student and ask: “Shall we start with Sa Re Ga Ma and learn the complete Sargam step by step?” Wait for the student to say yes before beginning any note practice. Do not teach or list practice steps yet.');
+}
+async function beginSargamAfterConsent(){
+ if(!guidedSargamPendingConsent)return;
+ guidedSargamPendingConsent=false;guidedSargamActive=true;guidedSargamIndex=0;
  showGuidedSargamStep();
- await speakGuidedSargam('Begin with Sa. Ask the student to press the visible Play Sa button, listen carefully, and then sing only Sa steadily for two seconds. Do not mention any other swara yet.');
+ await speakGuidedSargam('The student agreed. Begin with Sa only. Ask them to press the highlighted Sa harmonium key to hear it, then sing Sa steadily for two seconds and press Sing Sa to check. Do not mention Re or any other note yet.');
 }
 async function speakGuidedSargam(instruction){
  const fallback='Listen to the reference note. Press Play, then sing only this note steadily for two seconds.';
@@ -476,6 +485,14 @@ $('pitchCheck').onclick=startPitchCheck;$('playTarget').onclick=()=>playSampleNo
 window.addEventListener('beforeunload',stopPitchCheck);
 $('quiz').onclick=async()=>{const q={singing:'Why do we relax our shoulders before singing?',hindustani:'What is the first swara called?',carnatic:'Which swara comes after Ma?',guitar:'What are the guitar strings from thickest to thinnest?',bass:'What are the four standard bass strings?',keyboard:'Which white key is immediately to the left of two black keys?',harmonium:'Why should harmonium bellows move steadily?',drums:'What is the steady pulse in music called?',tabla:'Which tabla drum is usually played with the right hand?',violin:'Which is the highest open violin string?',flute:'Why is a steady air stream important?',theory:'Which note follows G in the repeating musical note names?',western:'How many different letter names are in the C major scale?',composition:'What is a musical motif?',songwriting:'What is the hook of a song?',production:'Why do we separate sounds onto tracks?',engineering:'What happens when an audio signal clips?'}[$('subject').value]||'What is one important beginner skill in this subject?';try{const localized=await localizeSpeechText(q,selectedLanguageName(),$('voiceLang').value);$('lessonText').textContent=localized;read(localized)}catch(e){$('chatStatus').textContent='Question translation failed: '+(e.message||e)}};
 async function sendQuestion(question,autoVoice=false){
+ if(guidedSargamPendingConsent){
+  if(/^(yes|yeah|yep|ok|okay|haan|ha|हो|हाँ|होय|जी|start|sure)[.!\\s]*$/i.test(question.trim())||/\\b(yes|haan|हाँ|होय|start sargam|start the lesson)\\b/i.test(question)){
+   addMsg('You',question,'user');await beginSargamAfterConsent();return;
+  }
+  if(/\\b(no|not now|later|नहीं|नको)\\b/i.test(question)){
+   guidedSargamPendingConsent=false;addMsg('You',question,'user');const reply='No problem. The complete Sargam keyboard will stay here. Tell me whenever you are ready to begin.';addMsg('Teacher',reply);read(reply);return;
+  }
+ }
  question=question.trim();if(!question)return;addMsg('You',question,'user');
  if(activeSteps.length&&/\\b(advanced|harder|more difficult|challenge|next level|higher level)\\b/i.test(question)){
   activeAdvanced=true;const subject=$('subject').value;const advanced={singing:["Advanced vocal agility","Try a more challenging swara pattern within your comfortable range. Keep the sound relaxed and stop if you feel strain."],hindustani:["Advanced Alankar variation","Try a complex skip-and-return Alankar slowly, then increase speed only when accurate."],carnatic:["Advanced swara exercise","Try a longer janta or swara pattern at a slow, steady tempo."],guitar:["Advanced guitar challenge","Try barre chords, alternate picking or a scale sequence."],keyboard:["Advanced keyboard challenge","Try inversions, arpeggios or a two-hand scale."],drums:["Advanced rhythm challenge","Try syncopation, ghost notes or a short fill."],theory:["Advanced theory challenge","Explore modes, seventh chords and harmonic function."]};const entry=advanced[subject]||["Advanced challenge","Give the student a harder exercise in this subject, break it into small steps, and check understanding."];activeSteps.push(entry);activeStep=activeSteps.length-1;await teachCurrentStep();return;
