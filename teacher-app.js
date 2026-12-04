@@ -486,10 +486,10 @@ window.addEventListener('beforeunload',stopPitchCheck);
 $('quiz').onclick=async()=>{const q={singing:'Why do we relax our shoulders before singing?',hindustani:'What is the first swara called?',carnatic:'Which swara comes after Ma?',guitar:'What are the guitar strings from thickest to thinnest?',bass:'What are the four standard bass strings?',keyboard:'Which white key is immediately to the left of two black keys?',harmonium:'Why should harmonium bellows move steadily?',drums:'What is the steady pulse in music called?',tabla:'Which tabla drum is usually played with the right hand?',violin:'Which is the highest open violin string?',flute:'Why is a steady air stream important?',theory:'Which note follows G in the repeating musical note names?',western:'How many different letter names are in the C major scale?',composition:'What is a musical motif?',songwriting:'What is the hook of a song?',production:'Why do we separate sounds onto tracks?',engineering:'What happens when an audio signal clips?'}[$('subject').value]||'What is one important beginner skill in this subject?';try{const localized=await localizeSpeechText(q,selectedLanguageName(),$('voiceLang').value);$('lessonText').textContent=localized;read(localized)}catch(e){$('chatStatus').textContent='Question translation failed: '+(e.message||e)}};
 async function sendQuestion(question,autoVoice=false){
  if(guidedSargamPendingConsent){
-  if(/^(yes|yeah|yep|ok|okay|haan|ha|हो|हाँ|होय|जी|start|sure)[.!\\s]*$/i.test(question.trim())||/\\b(yes|haan|हाँ|होय|start sargam|start the lesson)\\b/i.test(question)){
+  if(/^(yes|yeah|yep|ok|okay|haan|ha|हो|हाँ|होय|जी|start|sure)[.!\s]*$/i.test(question.trim())||/\b(yes|haan|हाँ|होय|start sargam|start the lesson)\b/i.test(question)){
    addMsg('You',question,'user');await beginSargamAfterConsent();return;
   }
-  if(/\\b(no|not now|later|नहीं|नको)\\b/i.test(question)){
+  if(/\b(no|not now|later|नहीं|नको)\b/i.test(question)){
    guidedSargamPendingConsent=false;addMsg('You',question,'user');const reply='No problem. The complete Sargam keyboard will stay here. Tell me whenever you are ready to begin.';addMsg('Teacher',reply);read(reply);return;
   }
  }
