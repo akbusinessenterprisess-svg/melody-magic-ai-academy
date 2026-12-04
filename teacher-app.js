@@ -507,29 +507,38 @@ async function playTeacherAudioBlob(blob,run,onDone){
  }
 }
 async function read(text,onDone){
- const spoken=String(text||'').trim();if(!spoken||teacherVoiceMuted){onDone?.();return;}
- lastSpokenText=spoken;
+ let spoken=String(text||'').trim();if(!spoken||teacherVoiceMuted){onDone?.();return;}
  const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US';
  window.speechSynthesis?.cancel();
  try{avatar3d?.stopSpeaking?.();}catch{}
- $('chatStatus').textContent='Preparing '+gender+' AI teacher voice…';
+ $('chatStatus').textContent='Preparing '+selectedLanguageName()+' teacher voice…';
  try{
+  // Final language gate: every spoken response is translated here as well,
+  // so no lesson path can accidentally send English text to the voice engine.
+  if(lang!=='en-US'){
+   spoken=await localizeSpeechText(spoken,selectedLanguageName(),lang);
+   if((lang==='mr-IN'||lang==='hi-IN')&&!/[\u0900-\u097F]/.test(spoken)){
+    const retry=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',generationConfig:{temperature:0,maxOutputTokens:220}});
+    const result=await retry.generateContent('Write this teacher instruction entirely in native '+selectedLanguageName()+' script. Do not use English sentences. Preserve only literal interface button labels. Return only the translated text:\n'+spoken);
+    spoken=String(result.response.text()||'').trim();
+    if(!/[\u0900-\u097F]/.test(spoken))throw new Error('The selected-language teacher text was not returned in Marathi/Hindi script. Please try again.');
+   }
+  }
+  if(run!==nativeSpeechRun)return;
+  lastSpokenText=spoken;
   const voice=gender==='female'?'Aoede':'Charon';
   const audio=await makeTeacherAudio(spoken,lang,voice);
   if(run!==nativeSpeechRun)return;
   if(avatar3d){
-   try{await avatar3d.speak(audio);if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking.';onDone?.();return;}
+   try{await avatar3d.speak(audio);if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking in '+selectedLanguageName()+'.';onDone?.();return;}
    catch(avatarError){console.warn('3D lip-sync unavailable; playing generated AI voice directly:',avatarError);}
   }
   playTeacherAudioBlob(audio,run,onDone);
  }catch(error){
   if(run!==nativeSpeechRun)return;
-  console.error('Shared AI teacher voice failed; using local speech fallback:',error);
-  const message=String(error?.message||error);
-  $('chatStatus').textContent='Cloud AI voice unavailable ('+message+'). Trying this device’s '+gender+' voice…';
-  // Keep the lesson audible if cloud TTS is unavailable. The selected language
-  // is passed through; the device must have a matching language voice installed.
-  speakWithDeviceVoice(spoken,lang,run,onDone);
+  console.error('Selected-language teacher speech failed:',error);
+  $('chatStatus').textContent='Could not prepare '+selectedLanguageName()+' speech: '+(error?.message||String(error))+'. English fallback is disabled.';
+  onDone?.();
  }
 }
 
