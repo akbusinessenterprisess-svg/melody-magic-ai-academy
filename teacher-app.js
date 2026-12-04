@@ -519,12 +519,12 @@ async function read(text,onDone){
   playTeacherAudioBlob(audio,run,onDone);
  }catch(error){
   if(run!==nativeSpeechRun)return;
-  console.error('Shared AI teacher voice failed:',error);
+  console.error('Shared AI teacher voice failed; using local speech fallback:',error);
   const message=String(error?.message||error);
-  $('chatStatus').textContent=/429|quota|RESOURCE_EXHAUSTED/i.test(message)
-   ?'Shared AI teacher voice quota reached. Please try again shortly.'
-   :'Shared AI teacher voice failed: '+message;
-  onDone?.();
+  $('chatStatus').textContent='Cloud AI voice unavailable ('+message+'). Trying this device’s '+gender+' voice…';
+  // Keep the lesson audible if cloud TTS is unavailable. The selected language
+  // is passed through; the device must have a matching language voice installed.
+  speakWithDeviceVoice(spoken,lang,run,onDone);
  }
 }
 
