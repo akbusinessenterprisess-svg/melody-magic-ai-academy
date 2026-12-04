@@ -328,15 +328,28 @@ async function beginSargamAfterConsent(){
  showGuidedSargamStep();
  await speakGuidedSargam('The student agreed. Begin with Sa only. Ask them to press the highlighted Sa harmonium key to hear it, then sing Sa steadily for two seconds and press Sing Sa to check. Do not mention Re or any other note yet.');
 }
+function guidedSargamFallback(){
+ const lang=$('voiceLang')?.value||'en-US';
+ if(lang==='mr-IN')return "आज आपण फक्त 'सा' हा एक स्वर शिकणार आहोत. स्क्रीनवर हायलाइट केलेले 'सा' बटण दाबून त्याचा सूर ऐका. त्यानंतर 'Sing & check pitch' बटण दाबा आणि तोच सूर दोन सेकंद गा.";
+ if(lang==='hi-IN')return "आज हम केवल 'सा' स्वर सीखेंगे। स्क्रीन पर हाइलाइट किया हुआ 'सा' बटन दबाकर उसका स्वर सुनें। फिर 'Sing & check pitch' बटन दबाएँ और उसी स्वर को दो सेकंड तक गाएँ।";
+ return 'Listen to the highlighted Sa reference note. Press its visible note button to hear it, then press Sing & check pitch and sing the same note for two seconds.';
+}
 async function speakGuidedSargam(instruction){
- const fallback='Listen to the reference note. Press Play, then sing only this note steadily for two seconds.';
+ const fallback=guidedSargamFallback();
  const finish=()=>{voiceProcessing=false;if(voiceMode)startListening();};
- if(!chatSession){$('lessonText').textContent=fallback;read(fallback,finish);return;}
+ if(!chatSession){$('lessonText').textContent=fallback;addMsg('Teacher',fallback);read(fallback,finish);return;}
  try{
-  const controls=getVisibleControlGuide();const result=await chatSession.sendMessage('You are conducting a strict one-note-at-a-time Hindustani singing lesson and website navigation lesson in '+selectedLanguageName()+'. '+instruction+' CURRENT VISIBLE CONTROLS:\n'+controls+'\nUse the exact label of the enabled control that performs the next action. Explain where it is on this page and exactly what to tap. For this step, guide the student to the visible note key or Play control, then to the visible Sing & check pitch control only after listening. If a control is hidden or disabled, do not ask the student to use it. Only refer to the single note currently shown. Do not list other notes or multiple exercises. Keep it to 1 or 2 short spoken sentences.');
-  const reply=await localizeSpeechText(result.response.text().trim(),selectedLanguageName(),$('voiceLang').value);
+  const controls=getVisibleControlGuide();const result=await chatSession.sendMessage('LANGUAGE REQUIREMENT: Respond entirely in '+selectedLanguageName()+' ('+$('voiceLang').value+'). Write in that language native script. Do not use English sentences; preserve only literal on-screen button labels. You are conducting a strict one-note-at-a-time Hindustani singing lesson and website navigation lesson. '+instruction+' CURRENT VISIBLE CONTROLS:\n'+controls+'\nUse the exact label of the enabled control that performs the next action. Explain where it is on this page and exactly what to tap. Guide only the single note currently shown. Do not list other notes or multiple exercises. Keep it to 1 or 2 short spoken sentences.');
+  const raw=String(result.response.text()||'').trim();
+  const reply=await localizeSpeechText(raw,selectedLanguageName(),$('voiceLang').value);
+  if(!reply)throw new Error('The teacher returned an empty lesson.');
   $('lessonText').textContent=reply;addMsg('Teacher',reply);lastLesson=reply;read(reply,finish);
- }catch(e){$('lessonText').textContent=fallback;read(fallback,finish);}
+ }catch(e){
+  console.error('Guided lesson language generation failed:',e);
+  $('lessonText').textContent=fallback;addMsg('Teacher',fallback);
+  $('chatStatus').textContent='Using the built-in '+selectedLanguageName()+' lesson instruction. AI language response error: '+(e?.message||String(e));
+  read(fallback,finish);
+ }
 }
 async function guidedPitchResult(cents,hz){
  const step=guidedSargamFlow[guidedSargamIndex];if(!step||!guidedSargamActive)return;
