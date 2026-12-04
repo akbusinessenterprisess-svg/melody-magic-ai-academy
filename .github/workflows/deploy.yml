@@ -49,3 +49,9 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MELODY_MAGIC_AI_ACADEMY }}
           projectId: melody-magic-ai-academy
           channelId: live
+      - name: Authenticate Firebase CLI for Firestore rules
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MELODY_MAGIC_AI_ACADEMY }}
+      - name: Deploy Firestore security rules
+        run: npx --yes firebase-tools deploy --only firestore:rules --project melody-magic-ai-academy
