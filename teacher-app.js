@@ -429,10 +429,12 @@ async function makeTeacherAudio(spoken,lang,voice){
    }
   }
  });
- const result=await tts.generateContent([{
-  role:'user',
-  parts:[{text:spoken}]
- }]);
+ const result=await tts.generateContent({
+  contents:[{
+   role:'user',
+   parts:[{text:spoken}]
+  }]
+ });
  const parts=result.response.inlineDataParts();
  const part=parts?.find(p=>String(p.mimeType||'').startsWith('audio/'))||parts?.[0];
  const base64=part?.inlineData?.data||part?.data;
