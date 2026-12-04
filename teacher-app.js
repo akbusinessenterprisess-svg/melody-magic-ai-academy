@@ -519,12 +519,12 @@ async function read(text,onDone){
   playTeacherAudioBlob(audio,run,onDone);
  }catch(error){
   if(run!==nativeSpeechRun)return;
-  console.warn('AI teacher TTS unavailable; trying a matching device voice only:',error);
+  console.error('Shared AI teacher voice failed:',error);
   const message=String(error?.message||error);
   $('chatStatus').textContent=/429|quota|RESOURCE_EXHAUSTED/i.test(message)
-   ?'AI voice quota reached. Trying the selected-gender device voice.'
-   :'AI voice unavailable. Trying the selected-gender device voice.';
-  speakWithDeviceVoice(spoken,lang,run,onDone);
+   ?'Shared AI teacher voice quota reached. Please try again shortly.'
+   :'Shared AI teacher voice failed: '+message;
+  onDone?.();
  }
 }
 
