@@ -437,8 +437,8 @@ function speakWithDeviceVoice(spoken,lang,run,onDone){
    const utterance=new SpeechSynthesisUtterance(spoken);
    const voices=synth.getVoices()||[];
    const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
-   const femaleVoiceName=/\\b(female|woman|zira|samantha|susan|karen|heera|veena|kalpana|hazel|aria|jenny|sara|eva)\\b/i;
-   const maleVoiceName=/\\b(male|man|david|mark|daniel|guy|james|richard|george|aaron|hemant|madhur|ravi|prabhat)\\b/i;
+   const femaleVoiceName=/\b(female|woman|zira|samantha|susan|karen|heera|veena|kalpana|hazel|aria|jenny|sara|eva)\b/i;
+   const maleVoiceName=/\b(male|man|david|mark|daniel|guy|james|richard|george|aaron|hemant|madhur|ravi|prabhat)\b/i;
    const pool=matching.length?matching:voices;
    let selected=gender==='male'
     ?pool.find(v=>maleVoiceName.test(v.name)&&!femaleVoiceName.test(v.name))
@@ -521,28 +521,28 @@ async function sendQuestion(question,autoVoice=false){
  question=question.trim();if(!question)return;
  // During an assigned exercise, background singing/noise must not trigger another AI lesson reply.
  if(autoVoice&&guidedSargamActive){
-  if(/\\b(repeat|again|help|how|why|explain)\\b/i.test(question)){
+  if(/\b(repeat|again|help|how|why|explain)\b/i.test(question)){
    voiceProcessing=false;await speakGuidedSargam('The student requested help. Briefly clarify only the current highlighted swara and the current practice action. Do not advance or introduce another note.');return;
   }
   voiceProcessing=false;$('chatStatus').textContent='Practice in progress · I am waiting for your pitch check.';return;
  }
  if(autoVoice&&activeSteps.length&&awaitingActivity){
-  if(/\\b(finished|i am done|done|completed|complete|ready for next|next exercise)\\b/i.test(question)){
+  if(/\b(finished|i am done|done|completed|complete|ready for next|next exercise)\b/i.test(question)){
    awaitingActivity=false;addMsg('You',question,'user');
    if(activeStep<activeSteps.length-1){activeStep++;await teachCurrentStep();}
    else{const msg='You have completed the planned steps for this lesson. I will wait for your next course session.';addMsg('Teacher',msg);read(msg);}
    voiceProcessing=false;return;
   }
-  if(/\\b(repeat|again|help|how|why|explain|question)\\b/i.test(question)){
+  if(/\b(repeat|again|help|how|why|explain|question)\b/i.test(question)){
    addMsg('You',question,'user');voiceProcessing=false;await teachCurrentStep();return;
   }
   voiceProcessing=false;$('chatStatus').textContent='Practice in progress · I am waiting for you to finish this activity.';return;
  }
  addMsg('You',question,'user');
- if(activeSteps.length&&/\\b(advanced|harder|more difficult|challenge|next level|higher level)\\b/i.test(question)){
+ if(activeSteps.length&&/\b(advanced|harder|more difficult|challenge|next level|higher level)\b/i.test(question)){
   activeAdvanced=true;const subject=$('subject').value;const advanced={singing:["Advanced vocal agility","Try a more challenging swara pattern within your comfortable range. Keep the sound relaxed and stop if you feel strain."],hindustani:["Advanced Alankar variation","Try a complex skip-and-return Alankar slowly, then increase speed only when accurate."],carnatic:["Advanced swara exercise","Try a longer janta or swara pattern at a slow, steady tempo."],guitar:["Advanced guitar challenge","Try barre chords, alternate picking or a scale sequence."],keyboard:["Advanced keyboard challenge","Try inversions, arpeggios or a two-hand scale."],drums:["Advanced rhythm challenge","Try syncopation, ghost notes or a short fill."],theory:["Advanced theory challenge","Explore modes, seventh chords and harmonic function."]};const entry=advanced[subject]||["Advanced challenge","Give the student a harder exercise in this subject, break it into small steps, and check understanding."];activeSteps.push(entry);activeStep=activeSteps.length-1;await teachCurrentStep();return;
  }
- if(activeSteps.length&&/\\b(next step|continue lesson|move on|next exercise)\\b/i.test(question)&&activeStep<activeSteps.length-1){activeStep++;await teachCurrentStep();return;}
+ if(activeSteps.length&&/\b(next step|continue lesson|move on|next exercise)\b/i.test(question)&&activeStep<activeSteps.length-1){activeStep++;await teachCurrentStep();return;}
  if(!chatSession){$('chatStatus').textContent='Save Firebase web config first.';voiceProcessing=false;return;}
  try{
   $('chatStatus').textContent='Teacher is thinking…';
