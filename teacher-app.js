@@ -125,7 +125,7 @@ const stepPlans={
  production:[["Create a session","Name and organise vocal and instrument tracks."],["Record cleanly","Set input gain without clipping."],["Balance tracks","Adjust levels and panning."],["Basic processing","Use EQ and compression gently."],["Advanced production","Request automation, effects or mix workflow."]],
  engineering:[["Signal path","Follow microphone, preamp, interface and software."],["Set gain","Record healthy levels without clipping."],["Monitor safely","Use headphones and avoid feedback."],["Edit and balance","Clean edits and set track levels."],["Advanced engineering","Request EQ, compression, routing or acoustics."]]
 };
-let activeSteps=[],activeStep=0,activeAdvanced=false;
+let activeSteps=[],activeStep=0,activeAdvanced=false,awaitingActivity=false;
 function getVisibleControlGuide(){
  const items=[...document.querySelectorAll('button,select,input[type="button"],input[type="checkbox"],input[type="radio"]')];
  const visible=items.filter(el=>!el.disabled&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
@@ -146,7 +146,7 @@ function updateStepPanel(){
  $('previousStep').disabled=activeStep===0;$('nextStep').textContent=activeStep===activeSteps.length-1?'Review lesson ↻':'Next step →';
 }
 async function teachCurrentStep(){
- if(!activeSteps.length)return;updateStepPanel();
+ if(!activeSteps.length)return;awaitingActivity=true;updateStepPanel();
  const [topic,instruction]=activeSteps[activeStep];
  const isSargam=['singing','hindustani'].includes($('subject').value);
  $('lessonText').textContent=topic+' — '+instruction;
@@ -324,7 +324,7 @@ async function startGuidedSargam(){
 }
 async function beginSargamAfterConsent(){
  if(!guidedSargamPendingConsent)return;
- guidedSargamPendingConsent=false;guidedSargamActive=true;guidedSargamIndex=0;
+ guidedSargamPendingConsent=false;guidedSargamActive=true;awaitingActivity=true;guidedSargamIndex=0;
  showGuidedSargamStep();
  await speakGuidedSargam('The student agreed. Begin with Sa only. Ask them to press the highlighted Sa harmonium key to hear it, then sing Sa steadily for two seconds and press Sing Sa to check. Do not mention Re or any other note yet.');
 }
@@ -518,7 +518,27 @@ async function sendQuestion(question,autoVoice=false){
    guidedSargamPendingConsent=false;addMsg('You',question,'user');const reply='No problem. The complete Sargam keyboard will stay here. Tell me whenever you are ready to begin.';addMsg('Teacher',reply);read(reply);return;
   }
  }
- question=question.trim();if(!question)return;addMsg('You',question,'user');
+ question=question.trim();if(!question)return;
+ // During an assigned exercise, background singing/noise must not trigger another AI lesson reply.
+ if(autoVoice&&guidedSargamActive){
+  if(/\\b(repeat|again|help|how|why|explain)\\b/i.test(question)){
+   voiceProcessing=false;await speakGuidedSargam('The student requested help. Briefly clarify only the current highlighted swara and the current practice action. Do not advance or introduce another note.');return;
+  }
+  voiceProcessing=false;$('chatStatus').textContent='Practice in progress · I am waiting for your pitch check.';return;
+ }
+ if(autoVoice&&activeSteps.length&&awaitingActivity){
+  if(/\\b(finished|i am done|done|completed|complete|ready for next|next exercise)\\b/i.test(question)){
+   awaitingActivity=false;addMsg('You',question,'user');
+   if(activeStep<activeSteps.length-1){activeStep++;await teachCurrentStep();}
+   else{const msg='You have completed the planned steps for this lesson. I will wait for your next course session.';addMsg('Teacher',msg);read(msg);}
+   voiceProcessing=false;return;
+  }
+  if(/\\b(repeat|again|help|how|why|explain|question)\\b/i.test(question)){
+   addMsg('You',question,'user');voiceProcessing=false;await teachCurrentStep();return;
+  }
+  voiceProcessing=false;$('chatStatus').textContent='Practice in progress · I am waiting for you to finish this activity.';return;
+ }
+ addMsg('You',question,'user');
  if(activeSteps.length&&/\\b(advanced|harder|more difficult|challenge|next level|higher level)\\b/i.test(question)){
   activeAdvanced=true;const subject=$('subject').value;const advanced={singing:["Advanced vocal agility","Try a more challenging swara pattern within your comfortable range. Keep the sound relaxed and stop if you feel strain."],hindustani:["Advanced Alankar variation","Try a complex skip-and-return Alankar slowly, then increase speed only when accurate."],carnatic:["Advanced swara exercise","Try a longer janta or swara pattern at a slow, steady tempo."],guitar:["Advanced guitar challenge","Try barre chords, alternate picking or a scale sequence."],keyboard:["Advanced keyboard challenge","Try inversions, arpeggios or a two-hand scale."],drums:["Advanced rhythm challenge","Try syncopation, ghost notes or a short fill."],theory:["Advanced theory challenge","Explore modes, seventh chords and harmonic function."]};const entry=advanced[subject]||["Advanced challenge","Give the student a harder exercise in this subject, break it into small steps, and check understanding."];activeSteps.push(entry);activeStep=activeSteps.length-1;await teachCurrentStep();return;
  }
@@ -527,7 +547,7 @@ async function sendQuestion(question,autoVoice=false){
  try{
   $('chatStatus').textContent='Teacher is thinking…';
   const lang=selectedLanguageName();
-  const context=activeSteps.length?' Current lesson step: '+activeSteps[activeStep][0]+'. Teach only this step unless the student explicitly asks to move ahead or requests advanced material.':' No guided lesson is active.';const r=await chatSession.sendMessage('Reply to the student in '+lang+' only. Write naturally in its native script. Do not use English sentences. Keep it to 1–3 short spoken sentences and ask one brief follow-up question.'+context+' Student says: '+question);
+  const context=activeSteps.length?' Current lesson step: '+activeSteps[activeStep][0]+'. The student is currently performing this assigned activity. Do not repeat its instruction or give another activity unless the student explicitly asks for help/repetition or says the activity is finished. Answer only their actual question.':' No guided lesson is active.';const r=await chatSession.sendMessage('Reply to the student in '+lang+' only. Write naturally in its native script. Do not use English sentences. Keep it to 1–3 short spoken sentences. Do not add a follow-up question or repeat the assigned exercise. Answer only what the student asked.'+context+' Student says: '+question);
   const answer=await localizeSpeechText(r.response.text().trim(),lang,$('voiceLang').value);addMsg('Teacher',answer);
   $('chatStatus').textContent=voiceMode?'Teacher speaking…':'AI reply received.';
   read(answer,()=>{voiceProcessing=false;if(voiceMode){ $('chatStatus').textContent='Listening… speak when ready.';startListening();}});
