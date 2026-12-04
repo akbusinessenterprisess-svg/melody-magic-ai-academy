@@ -18,6 +18,14 @@
 .floating-teacher-player .selects{justify-content:center;gap:5px;margin-top:6px}
 .floating-teacher-player .selects button{font-size:11px;padding:6px 8px}
 .floating-teacher-player .status{font-size:11px;min-height:16px;margin:4px 0 0}
+.floating-teacher-player{touch-action:none;right:auto;left:auto;top:auto;bottom:auto;left:calc(100vw - 318px);top:calc(100vh - 330px)}
+.floating-teacher-player .video-drag-handle{cursor:grab;touch-action:none}
+.floating-teacher-player .video-drag-handle:active{cursor:grabbing}
+.teacher-float-controls .btn{white-space:nowrap}
+.teacher-hidden{display:none!important}
+.teacher-restore-button{position:fixed;right:14px;bottom:14px;z-index:10001;border:1px solid #a77b2b;border-radius:999px;padding:10px 14px;background:#17120a;color:#f5c542;font-weight:800;box-shadow:0 8px 24px #0009}
+@media(max-width:760px){.floating-teacher-player{left:auto;right:10px;top:auto;bottom:10px}.teacher-restore-button{right:10px;bottom:10px}}
+
 .conversation-panel{display:flex;flex-direction:column;gap:8px;min-height:340px;margin-top:12px}
 .conversation-panel h2{margin:0 0 4px;font-size:19px}
 .conversation-panel #chat{height:250px;min-height:180px;margin:0;padding:10px}
@@ -37,7 +45,7 @@
 <header><div class="wrap top"><a class="brand" href="./">MELODY MAGIC · AI MUSIC ACADEMY</a><a href="./courses.html">Lessons &nbsp;|&nbsp; Home</a></div></header>
 <main class="wrap"><div class="eyebrow">PERSONAL INTERACTIVE AI MUSIC COACH</div><h1>Your teacher is ready. 🎵</h1><p>Ask your AI music teacher by text or voice message. The teacher replies aloud and continues your lesson.</p>
 <div class="layout"><section class="panel"><div class="teacherbox" id="visual"><span class="livepill" id="livePill">TEACHER READY</span><div id="avatar3d" aria-label="Animated 3D AI music teacher"></div></div>
-<div class="controls" style="justify-content:center;margin:6px 0"><button class="btn" id="toggleTeacherVideo" type="button" aria-pressed="false">Hide teacher video · keep audio</button></div><div class="selects"><button id="male" class="active">👨 Male Teacher</button><button id="female">👩 Female Teacher</button></div><div class="status" id="status">AI teacher ready.</div></section>
+<div class="controls teacher-float-controls" style="justify-content:center;margin:6px 0"><button class="btn" id="toggleTeacherVoice" type="button" aria-pressed="false">🔊 Teacher voice on</button><button class="btn" id="toggleTeacherVideo" type="button" aria-pressed="false">Hide animated teacher</button></div><div class="selects"><button id="male" class="active">👨 Male Teacher</button><button id="female">👩 Female Teacher</button></div><div class="status" id="status">AI teacher ready.</div></section>
 <section class="panel"><div class="eyebrow">LESSON & PRACTICE</div><h2>Choose what to learn</h2><div class="subjectrow"><select id="subject"><option value="singing">🎤 Singing & Vocal training</option><option value="hindustani">🎶 Hindustani Classical Vocal</option><option value="carnatic">🎵 Carnatic Vocal</option><option value="guitar">🎸 Guitar</option><option value="bass">🎸 Bass Guitar</option><option value="keyboard">🎹 Piano & Keyboard</option><option value="harmonium">🎹 Harmonium</option><option value="drums">🥁 Drums & Rhythm</option><option value="tabla">🪘 Tabla</option><option value="violin">🎻 Violin</option><option value="flute">🪈 Flute</option><option value="theory">🎼 Music Theory</option><option value="western">🎼 Western Music</option><option value="composition">✍️ Composition</option><option value="songwriting">🎙️ Songwriting & Lyrics</option><option value="production">🎛️ Music Production</option><option value="engineering">🎚️ Sound Engineering</option></select><button class="btn primary" id="begin">Start guided lesson</button></div><div class="bubble" id="lessonText">Choose a subject and press Start guided lesson. Your AI teacher will teach in short steps, ask you questions, and encourage practice.</div><section class="panel" id="teachingPath" style="margin-top:12px" hidden><div class="eyebrow">CURRENT TEACHING STEP</div><h2 id="stepHeading">Step 1</h2><p id="stepInstruction">Your lesson will appear here.</p><div class="small" id="stepProgress"></div><div class="controls"><button class="btn" id="repeatStep" type="button">↻ Repeat</button><button class="btn" id="previousStep" type="button">← Previous</button><button class="btn primary" id="nextStep" type="button">Next step →</button><button class="btn" id="advancedStep" type="button">⚡ Teach me advanced</button></div></section><section class="panel" id="amolVoiceReference" style="margin-top:16px">
 <div class="eyebrow">YOUR HUMAN VOICE · AMOL KAMBLE</div>
 <h2>Listen to your teacher's original voice</h2>
