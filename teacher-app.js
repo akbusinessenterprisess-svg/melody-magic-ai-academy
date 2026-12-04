@@ -33,6 +33,18 @@ function setupMovableConversation(){
  layout.insertBefore(group,videoPanel);group.append(placeholder,conversation);
  videoPanel.classList.add('floating-teacher-player');
  document.body.append(videoPanel);
+ const restore=document.createElement('button');restore.type='button';restore.id='restoreTeacher';restore.className='teacher-restore-button teacher-hidden';restore.textContent='👩‍🏫 Show AI teacher';
+ restore.addEventListener('click',()=>{videoPanel.classList.remove('teacher-hidden');restore.classList.add('teacher-hidden');});
+ document.body.append(restore);
+ const hide=$('toggleTeacherVideo');
+ hide?.addEventListener('click',()=>{videoPanel.classList.add('teacher-hidden');restore.classList.remove('teacher-hidden');hide.setAttribute('aria-pressed','true');});
+ const voice=$('toggleTeacherVoice');
+ voice?.addEventListener('click',()=>{teacherVoiceMuted=!teacherVoiceMuted;voice.textContent=teacherVoiceMuted?'🔇 Teacher voice muted':'🔊 Teacher voice on';voice.setAttribute('aria-pressed',String(teacherVoiceMuted));if(teacherVoiceMuted){nativeSpeechRun++;window.speechSynthesis?.cancel();try{avatar3d?.stopSpeaking?.()}catch{}}});
+ let dragState=null;
+ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+ drag.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;const r=videoPanel.getBoundingClientRect();dragState={x:e.clientX,y:e.clientY,left:r.left,top:r.top};drag.setPointerCapture?.(e.pointerId);e.preventDefault();});
+ drag.addEventListener('pointermove',e=>{if(!dragState)return;const r=videoPanel.getBoundingClientRect();const left=clamp(dragState.left+e.clientX-dragState.x,8,window.innerWidth-r.width-8);const top=clamp(dragState.top+e.clientY-dragState.y,8,window.innerHeight-r.height-8);videoPanel.style.left=left+'px';videoPanel.style.top=top+'px';videoPanel.style.right='auto';videoPanel.style.bottom='auto';});
+ const endDrag=()=>{dragState=null};drag.addEventListener('pointerup',endDrag);drag.addEventListener('pointercancel',endDrag);
 }
 setupMovableConversation();
 setupMovableConversation();
@@ -370,7 +382,7 @@ async function localizeSpeechText(text,languageName,languageCode){
  return String(text||'').trim();
 }
 
-let nativeSpeechRun=0,lastSpokenText='';
+let nativeSpeechRun=0,lastSpokenText='',teacherVoiceMuted=false;
 const teacherAudioCache=new Map();
 async function makeTeacherAudio(spoken,lang,voice){
  const cacheKey=lang+'|'+voice+'|'+spoken;
@@ -436,7 +448,7 @@ function speakWithDeviceVoice(spoken,lang,run,onDone){
  }else start();
 }
 async function read(text,onDone){
- const spoken=String(text||'').trim();if(!spoken){onDone?.();return;}
+ const spoken=String(text||'').trim();if(!spoken||teacherVoiceMuted){onDone?.();return;}
  lastSpokenText=spoken;
  const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US';
  window.speechSynthesis?.cancel();
@@ -543,7 +555,7 @@ function resampleTo16k(input,inputRate){
  return out;
 }
 function playLivePcm(bytes){
- if(!liveAudioContext||!liveOutput)return;
+ if(teacherVoiceMuted||!liveAudioContext||!liveOutput)return;
  const samples=pcm16ToFloat32(bytes);if(!samples.length)return;
  const buffer=liveAudioContext.createBuffer(1,samples.length,24000);buffer.copyToChannel(samples,0);
  const source=liveAudioContext.createBufferSource();source.buffer=buffer;source.connect(liveOutput);
