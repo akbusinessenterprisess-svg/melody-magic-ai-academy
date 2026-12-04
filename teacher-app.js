@@ -410,9 +410,8 @@ async function makeTeacherAudio(spoken,lang,voice){
   }
  });
  const result=await tts.generateContent([{
-  type:'text',
-  text:spoken,
-  speechMetadata:{style:'Warm, patient, natural music teacher. Clear pronunciation, friendly and expressive, moderate pace.'}
+  role:'user',
+  parts:[{text:spoken}]
  }]);
  const parts=result.response.inlineDataParts();
  const part=parts?.find(p=>String(p.mimeType||'').startsWith('audio/'))||parts?.[0];
