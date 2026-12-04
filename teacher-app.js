@@ -191,7 +191,7 @@ function noteLabel(midi){const names=['C','C♯','D','D♯','E','F','F♯','G','
 function currentSwaraNotes(){const base=Number($('saScale').value)+12;return swaraNames.map((name,i)=>{const midi=base+sargamOffsets[i];return {name,label:noteLabel(midi),midi,hz:midiHz(midi),index:i}})}
 function renderSwaraGrid(){
  const notes=currentSwaraNotes();$('swaraGrid').innerHTML='';
- notes.forEach((note,i)=>{const b=document.createElement('button');b.type='button';b.className='swara-card'+(i===currentSwaraIndex?' active':'');b.innerHTML='<strong>'+swaraHindi[i]+'</strong><span>'+note.name+'</span><small>'+note.label+' · '+note.hz.toFixed(1)+' Hz</small>';b.addEventListener('click',()=>selectSwara(i,true));$('swaraGrid').append(b);});
+ notes.forEach((note,i)=>{const b=document.createElement('button');b.type='button';b.className='swara-card'+(i===currentSwaraIndex?' active':'');b.innerHTML='<strong>'+swaraHindi[i]+'</strong><span>'+note.name+'</span><small>'+note.label+' · '+note.hz.toFixed(1)+' Hz</small>';b.addEventListener('click',()=>{if(guidedSargamPendingConsent){$('pitchResult').textContent='Your teacher will begin after you say yes. The full keyboard is ready.';return;}if(guidedSargamActive&&guidedSargamFlow[guidedSargamIndex]?.index!==i){$('pitchResult').textContent='Follow your teacher’s highlighted key first: '+swaraNames[guidedSargamFlow[guidedSargamIndex].index]+'. Complete it before moving ahead.';return;}selectSwara(i,true);});$('swaraGrid').append(b);});
  selectSwara(currentSwaraIndex,false);
 }
 async function teacherGuideSwara(index=currentSwaraIndex){
