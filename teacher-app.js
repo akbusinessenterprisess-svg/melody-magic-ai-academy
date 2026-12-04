@@ -466,11 +466,16 @@ function speakWithDeviceVoice(spoken,lang,run,onDone){
    const femaleVoiceName=/\b(female|woman|zira|samantha|susan|karen|heera|veena|kalpana|hazel|aria|jenny|sara|eva)\b/i;
    const maleVoiceName=/\b(male|man|david|mark|daniel|guy|james|richard|george|aaron|hemant|madhur|ravi|prabhat)\b/i;
    const pool=matching.length?matching:voices;
-   let selected=gender==='male'
+   const preferred=gender==='male'
     ?pool.find(v=>maleVoiceName.test(v.name)&&!femaleVoiceName.test(v.name))
     :pool.find(v=>femaleVoiceName.test(v.name));
-   if(!selected){$('chatStatus').textContent='The '+gender+' device voice is not available for '+lang+'. I will not substitute the opposite voice. Please allow the AI teacher voice to load or install a matching voice on this device.';onDone?.();return;}
+   // Do not silence the teacher just because a device voice is not labelled
+   // male/female. Prefer the requested gender, then the selected language,
+   // then the browser default so the student still hears the lesson.
+   const selected=preferred||matching[0]||voices.find(v=>v.default)||voices[0]||null;
+   if(!selected){$('chatStatus').textContent='No speech voice is installed in this browser. Install a Windows/Android text-to-speech voice and reload.';onDone?.();return;}
    utterance.voice=selected;utterance.lang=lang;utterance.rate=.9;utterance.pitch=1;utterance.volume=1;
+   $('chatStatus').textContent='Starting teacher voice · '+selected.name+' ('+selected.lang+')…';
    utterance.onstart=()=>{$('chatStatus').textContent='Teacher speaking · device voice (3D lip-sync unavailable)';};
    utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
    utterance.onerror=e=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Device voice error: '+(e.error||'unknown');onDone?.();};
