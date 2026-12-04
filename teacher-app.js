@@ -420,8 +420,8 @@ async function makeTeacherAudio(spoken,lang,voice){
  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
  const mime=String(part.mimeType||'audio/wav');
  let blob;
- if(/audio\\/(?:l16|pcm)/i.test(mime)){
-  const rate=Number(mime.match(/rate=(\\d+)/i)?.[1]||24000),channels=1;
+ if(/audio\/(?:l16|pcm)/i.test(mime)){
+  const rate=Number(mime.match(/rate=(\d+)/i)?.[1]||24000),channels=1;
   const wav=new ArrayBuffer(44+bytes.length),view=new DataView(wav);
   const put=(offset,value)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i));};
   put(0,'RIFF');view.setUint32(4,36+bytes.length,true);put(8,'WAVE');put(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,rate,true);view.setUint32(28,rate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);put(36,'data');view.setUint32(40,bytes.length,true);new Uint8Array(wav,44).set(bytes);blob=new Blob([wav],{type:'audio/wav'});
