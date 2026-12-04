@@ -302,7 +302,7 @@ async function speakGuidedSargam(instruction){
 }
 async function guidedPitchResult(cents,hz){
  const step=guidedSargamFlow[guidedSargamIndex];if(!step||!guidedSargamActive)return;
- const note=currentVocalNote,abs=Math.abs(cents),passed=abs<=35;
+ const note=currentVocalNote,abs=Math.abs(cents),passed=abs<=15;
  $('pitchMeterFill').style.width=Math.max(0,Math.min(100,100-abs/3))+'%';
  $('pitchMeterFill').style.background=passed?'#36c98f':abs<=60?'#f5c542':'#e06a54';
  const feedback=passed?'Good work. Your measured pitch is close to the reference.':cents>0?'Your note is a little sharp. Relax and bring it slightly lower, then try again.':'Your note is a little flat. Bring it slightly higher, then try again.';
