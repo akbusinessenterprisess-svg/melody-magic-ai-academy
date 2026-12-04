@@ -157,7 +157,7 @@ async function teachCurrentStep(){
   const controls=getVisibleControlGuide();const ask='You are teaching the student AND guiding them through this exact website screen. Teach only this current step in '+selectedLanguageName()+'. Subject: '+$('subject').selectedOptions[0].text+'. Step '+(activeStep+1)+' of '+activeSteps.length+': '+topic+'. Teaching material: '+instruction+'. CURRENT VISIBLE WEBSITE CONTROLS (use these exact labels only):\n'+controls+'\nFirst explain the current lesson in one short sentence. Then tell the student exactly which visible control to tap, where it is (for example, in the Sargam keyboard/practice controls/lesson step panel), what to select or switch on, and what they should see/hear next. Give one action at a time and wait. Do not ask them to press a control that is absent, hidden or disabled. Do not teach the next step yet.';
   const result=await chatSession.sendMessage(ask);
   let reply=await localizeSpeechText(result.response.text().trim(),selectedLanguageName(),$('voiceLang').value);
-  lastLesson=reply;$('lessonText').textContent=reply;addMsg('Teacher',reply);read(reply);
+  lastLesson=reply;$('lessonText').textContent=reply;addMsg('Teacher',reply);read(reply,()=>{voiceProcessing=false;if(voiceMode)startListening()});
  }catch(e){$('chatStatus').textContent='Lesson step error: '+(e.message||e);}
 }
 
@@ -330,12 +330,13 @@ async function beginSargamAfterConsent(){
 }
 async function speakGuidedSargam(instruction){
  const fallback='Listen to the reference note. Press Play, then sing only this note steadily for two seconds.';
- if(!chatSession){$('lessonText').textContent=fallback;read(fallback);return;}
+ const finish=()=>{voiceProcessing=false;if(voiceMode)startListening();};
+ if(!chatSession){$('lessonText').textContent=fallback;read(fallback,finish);return;}
  try{
   const controls=getVisibleControlGuide();const result=await chatSession.sendMessage('You are conducting a strict one-note-at-a-time Hindustani singing lesson and website navigation lesson in '+selectedLanguageName()+'. '+instruction+' CURRENT VISIBLE CONTROLS:\n'+controls+'\nUse the exact label of the enabled control that performs the next action. Explain where it is on this page and exactly what to tap. For this step, guide the student to the visible note key or Play control, then to the visible Sing & check pitch control only after listening. If a control is hidden or disabled, do not ask the student to use it. Only refer to the single note currently shown. Do not list other notes or multiple exercises. Keep it to 1 or 2 short spoken sentences.');
   const reply=await localizeSpeechText(result.response.text().trim(),selectedLanguageName(),$('voiceLang').value);
-  $('lessonText').textContent=reply;addMsg('Teacher',reply);lastLesson=reply;read(reply);
- }catch(e){$('lessonText').textContent=fallback;read(fallback);}
+  $('lessonText').textContent=reply;addMsg('Teacher',reply);lastLesson=reply;read(reply,finish);
+ }catch(e){$('lessonText').textContent=fallback;read(fallback,finish);}
 }
 async function guidedPitchResult(cents,hz){
  const step=guidedSargamFlow[guidedSargamIndex];if(!step||!guidedSargamActive)return;
@@ -679,17 +680,21 @@ async function beginVoiceConversation(){
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!Recognition){$('chatStatus').textContent='Voice input is not supported in this browser. Open this page in Chrome.';return;}
  voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop voice conversation';
- $('chatStatus').textContent='Preparing '+selectedLanguageName()+' teacher…';
- const intro='Hello! I am your Melody Magic music teacher. Today we will learn '+$('subject').selectedOptions[0].text+'. You can ask your question by speaking.';
- try{
-  const localizedIntro=await localizeSpeechText(intro,selectedLanguageName(),$('voiceLang').value);
-  if(!voiceMode)return;
-  addMsg('Teacher',localizedIntro);
-  read(localizedIntro,()=>{voiceProcessing=false;if(voiceMode)startListening()});
- }catch(err){
-  voiceMode=false;voiceProcessing=false;$('voiceMessage').textContent='🎙️ Start live voice conversation';
-  $('chatStatus').textContent='Could not prepare '+selectedLanguageName()+' voice: '+(err.message||err);
+ $('chatStatus').textContent='Preparing your first '+selectedLanguageName()+' lesson…';
+ const subject=$('subject').value;
+ activeSteps=(stepPlans[subject]||[['Introduction',lessons[subject]||'Let us begin with the basics.'],['Guided practice','Practise the skill slowly.'],['Build confidence','Repeat and improve accuracy.'],['Advanced practice','Build on the skill carefully.']]).slice();
+ activeStep=0;activeAdvanced=false;awaitingActivity=true;
+ const practice=$('sargamPractice'),reference=$('amolVoiceReference'),scale=$('vocalScale');
+ if(practice)practice.style.display=(subject==='singing'||subject==='hindustani')?'block':'none';
+ if(reference)reference.style.display='none';if(scale)scale.style.display='none';
+ if(subject==='singing'||subject==='hindustani'){
+  guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamPendingConsent=false;guidedSargamActive=true;
+  $('swaraGrid').style.display='grid';$('playScale').parentElement.style.display='flex';$('saScale').parentElement.style.display='flex';$('playAaroh').parentElement.style.display='flex';$('alankarSelect').parentElement.style.display='flex';$('teacherSwara').style.display='inline-flex';$('sargamText').style.display='block';$('playTarget').style.display='inline-flex';$('pitchCheck').style.display='inline-flex';
+  showGuidedSargamStep();
+  await speakGuidedSargam('Begin teaching the first required exercise now. Identify only the highlighted first swara, explain its target note and Hz, tell the student exactly where the visible Play control is, ask them to listen and then use the visible Sing control to check that one note. Speak only in the selected language '+selectedLanguageName()+'. Do not give a welcome speech, course announcement, or ask what they want to learn.');
+  return;
  }
+ await teachCurrentStep();
 }
 $('voiceMessage').onclick=async()=>{if(voiceMode){
  voiceMode=false;voiceProcessing=false;try{speechRec?.stop()}catch{}
