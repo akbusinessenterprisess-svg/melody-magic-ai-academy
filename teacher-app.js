@@ -104,7 +104,7 @@ if(document.getElementById('subject')?.value==='singing'){
  const practice=document.getElementById('sargamPractice');
  if(practice)practice.style.display='block';
 }
-const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:e0fdbe2108743381439656",measurementId:"G-VMJDT9D9HS"};let gender='male',app=null,appCheck=null,ai=null,chatModel=null,chatSession=null,lastLesson='',speechRec=null,voiceMode=false,voiceProcessing=false,SpeechRecognitionCtor=null,liveSession=null,liveController=null,avatar3d=null,liveAudioContext=null,liveMicStream=null,liveMicSource=null,liveProcessor=null,liveMuteNode=null,liveOutput=null,liveReceiveTask=null,liveNextPlayTime=0;
+const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",authDomain:"melody-magic-ai-academy.firebaseapp.com",projectId:"melody-magic-ai-academy",storageBucket:"melody-magic-ai-academy.firebasestorage.app",messagingSenderId:"846406793827",appId:"1:846406793827:web:e0fdbe2108743381439656",measurementId:"G-VMJDT9D9HS"};let gender=(localStorage.getItem('mmacademy-teacher-gender')==='female'?'female':'male'),app=null,appCheck=null,ai=null,chatModel=null,chatSession=null,lastLesson='',speechRec=null,voiceMode=false,voiceProcessing=false,SpeechRecognitionCtor=null,liveSession=null,liveController=null,avatar3d=null,liveAudioContext=null,liveMicStream=null,liveMicSource=null,liveProcessor=null,liveMuteNode=null,liveOutput=null,liveReceiveTask=null,liveNextPlayTime=0;
 const APP_CHECK_SITE_KEY='6Ld7ozguAAAAAMkIK3UdjQxmyvGKNib1UYnENIVa';
 const stepPlans={
  singing:[["Breath and posture","Relax shoulders and jaw. Take a gentle breath and release it steadily without pushing."],["Find your comfortable Sa","Choose a comfortable starting pitch. Listen to Sa and hum gently for three seconds."],["Aaroh","Practise Sa Re Ga Ma Pa Dha Ni Sa slowly, one swara at a time."],["Avroh","Practise Sa′ Ni Dha Pa Ma Ga Re Sa, keeping every note steady."],["Alankar variations","Repeat simple two-note and three-note patterns, then gradually increase complexity."],["Practice checkpoint","Sing the phrase once slowly. Use the pitch guide to compare individual notes; the app does not judge your full singing performance."]],
@@ -442,8 +442,7 @@ function speakWithDeviceVoice(spoken,lang,run,onDone){
    let selected=gender==='male'
     ?pool.find(v=>maleVoiceName.test(v.name)&&!femaleVoiceName.test(v.name))
     :pool.find(v=>femaleVoiceName.test(v.name));
-   if(!selected&&gender==='male')selected=pool.find(v=>!femaleVoiceName.test(v.name)&&!/(female|woman)/i.test(v.name));
-   if(!selected){$('chatStatus').textContent='No matching '+gender+' device voice is installed for '+lang+'.';onDone?.();return;}
+   if(!selected){$('chatStatus').textContent='The '+gender+' device voice is not available for '+lang+'. I will not substitute the opposite voice. Please allow the AI teacher voice to load or install a matching voice on this device.';onDone?.();return;}
    utterance.voice=selected;utterance.lang=lang;utterance.rate=.9;utterance.pitch=1;utterance.volume=1;
    utterance.onstart=()=>{$('chatStatus').textContent='Teacher speaking · device voice (3D lip-sync unavailable)';};
    utterance.onend=()=>{if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
@@ -457,32 +456,35 @@ function speakWithDeviceVoice(spoken,lang,run,onDone){
   synth.addEventListener?.('voiceschanged',ready);setTimeout(ready,1000);
  }else start();
 }
+function playTeacherAudioBlob(blob,run,onDone){
+ const url=URL.createObjectURL(blob),player=new Audio(url);
+ player.onended=()=>{URL.revokeObjectURL(url);if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking.';onDone?.();};
+ player.onerror=()=>{URL.revokeObjectURL(url);if(run!==nativeSpeechRun)return;$('chatStatus').textContent='AI teacher audio could not play on this device.';onDone?.();};
+ player.play().catch(error=>{URL.revokeObjectURL(url);if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Tap the teacher voice button to enable audio. '+(error?.message||'');onDone?.();});
+}
 async function read(text,onDone){
  const spoken=String(text||'').trim();if(!spoken||teacherVoiceMuted){onDone?.();return;}
  lastSpokenText=spoken;
  const run=++nativeSpeechRun,lang=$('voiceLang')?.value||'en-US';
  window.speechSynthesis?.cancel();
  try{avatar3d?.stopSpeaking?.();}catch{}
- if(!avatar3d){
-  $('chatStatus').textContent='Loading 3D teacher before speech…';
-  speakWithDeviceVoice(spoken,lang,run,onDone);return;
- }
- $('chatStatus').textContent='Preparing teacher voice and lip-sync…';
+ $('chatStatus').textContent='Preparing '+gender+' AI teacher voice…';
  try{
   const voice=gender==='female'?'Aoede':'Charon';
   const audio=await makeTeacherAudio(spoken,lang,voice);
   if(run!==nativeSpeechRun)return;
-  await avatar3d.speak(audio);
-  if(run!==nativeSpeechRun)return;
-  $('chatStatus').textContent='Teacher finished speaking.';
-  onDone?.();
+  if(avatar3d){
+   try{await avatar3d.speak(audio);if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking.';onDone?.();return;}
+   catch(avatarError){console.warn('3D lip-sync unavailable; playing generated AI voice directly:',avatarError);}
+  }
+  playTeacherAudioBlob(audio,run,onDone);
  }catch(error){
   if(run!==nativeSpeechRun)return;
-  console.warn('Avatar TTS unavailable; using device voice:',error);
+  console.warn('AI teacher TTS unavailable; trying a matching device voice only:',error);
   const message=String(error?.message||error);
   $('chatStatus').textContent=/429|quota|RESOURCE_EXHAUSTED/i.test(message)
-   ?'AI voice quota reached. Using device voice; 3D lip-sync needs AI audio.'
-   :'AI voice unavailable. Using device voice; 3D lip-sync needs AI audio.';
+   ?'AI voice quota reached. Trying the selected-gender device voice.'
+   :'AI voice unavailable. Trying the selected-gender device voice.';
   speakWithDeviceVoice(spoken,lang,run,onDone);
  }
 }
@@ -493,11 +495,25 @@ function saveConfig(){const conf={apiKey:$('apiKey').value.trim(),authDomain:$('
 function setupAI(conf){try{if(!app)app=initializeApp(conf);if(!appCheck){try{appCheck=initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),isTokenAutoRefreshEnabled:true});}catch(checkError){console.error('App Check initialization failed:',checkError);throw new Error('App Check could not initialize: '+(checkError.message||checkError));}}ai=getAI(app,{backend:new GoogleAIBackend()});refreshChatSession();return true;}catch(e){ai=null;chatModel=null;chatSession=null;window.__mmAiInitError=e;status('AI connection setup failed: '+(e.message||e));return false;}}
 function refreshChatSession(){if(!ai)return;chatModel=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',systemInstruction:teacherPrompt()+' STRICT LANGUAGE LOCK: reply only in '+$('voiceLang').selectedOptions[0].text+'. Never reply in Hindi unless Hindi is selected; never switch based on student language. Keep every answer concise: usually 1–3 short spoken sentences, then one simple follow-up question. Never answer in English when another language is selected.',generationConfig:{maxOutputTokens:120,temperature:0.35}});chatSession=chatModel.startChat();}
 if($('subject')?.value==='singing'){renderSwaraGrid();}
-const saved=getConfig();const conf=saved.apiKey?saved:DEFAULT_FIREBASE_CONFIG;for(const k of Object.keys(conf))if($(k))$(k).value=conf[k]||'';const aiReady=setupAI(conf);load3DTeacher();if(aiReady){status('Firebase AI connection initialized. Choose a lesson or start voice conversation.');$('chatStatus').textContent='AI connected. Choose a subject and start voice conversation.';}else{$('chatStatus').textContent='AI setup failed: '+(window.__mmAiInitError?.message||'Check Firebase App Check settings and web app configuration.');}
+const saved=getConfig();const conf=saved.apiKey?saved:DEFAULT_FIREBASE_CONFIG;for(const k of Object.keys(conf))if($(k))$(k).value=conf[k]||'';
+const prefUser=await new Promise(resolve=>{const unsub=onAuthStateChanged(auth,user=>{unsub();resolve(user)});});
+if(prefUser){try{const prefSnap=await getDoc(doc(db,'studentProgress',prefUser.uid));const savedGender=prefSnap.data()?.teacherGender;if(savedGender==='male'||savedGender==='female')gender=savedGender;else await setDoc(doc(db,'studentProgress',prefUser.uid),{teacherGender:gender},{merge:true});}catch(error){console.warn('Could not load saved teacher gender; using this device preference.',error);}}
+localStorage.setItem('mmacademy-teacher-gender',gender);applyGenderButtons();
+const aiReady=setupAI(conf);load3DTeacher();if(aiReady){status('Firebase AI connection initialized. Choose a lesson or start voice conversation.');$('chatStatus').textContent='AI connected. Choose a subject and start voice conversation.';}else{$('chatStatus').textContent='AI setup failed: '+(window.__mmAiInitError?.message||'Check Firebase App Check settings and web app configuration.');}
 $('saveConfig').onclick=saveConfig;$('clearConfig').onclick=()=>{localStorage.removeItem('mmacademy-firebase-config');location.reload()};
 $('voiceLang').addEventListener('change',()=>{refreshChatSession();$('chatStatus').textContent='Teacher language set to '+$('voiceLang').selectedOptions[0].text+'. Start a new conversation for the change to apply.';});
 $('subject').addEventListener('change',()=>{refreshChatSession();activeSteps=[];updateStepPanel();$('sargamPractice').style.display=['singing','hindustani'].includes($('subject').value)?'block':'none';$('amolVoiceReference').style.display='none';if($('vocalScale'))$('vocalScale').style.display='none';if(['singing','hindustani'].includes($('subject').value))renderSwaraGrid();$('lessonText').textContent='Subject changed. Press Start guided lesson to begin the first step.';$('chatStatus').textContent='Teacher switched to '+$('subject').selectedOptions[0].text+'.';});
-function setGender(g){gender=g;$('male').classList.toggle('active',g==='male');$('female').classList.toggle('active',g==='female');nativeSpeechRun++;window.speechSynthesis?.cancel();load3DTeacher();refreshChatSession();}
+function applyGenderButtons(){ $('male')?.classList.toggle('active',gender==='male'); $('female')?.classList.toggle('active',gender==='female'); }
+async function setGender(g){
+ if(g!=='male'&&g!=='female')return;
+ gender=g;localStorage.setItem('mmacademy-teacher-gender',gender);applyGenderButtons();
+ nativeSpeechRun++;window.speechSynthesis?.cancel();try{avatar3d?.stopSpeaking?.()}catch{}
+ load3DTeacher();refreshChatSession();
+ const user=auth.currentUser;
+ if(user){try{await setDoc(doc(db,'studentProgress',user.uid),{teacherGender:gender},{merge:true});$('chatStatus').textContent=(gender==='male'?'Male':'Female')+' AI teacher selected and saved to your account.';}
+ catch(error){$('chatStatus').textContent='Teacher selected on this device. Account sync failed: '+(error.message||error);}}
+ else $('chatStatus').textContent=(gender==='male'?'Male':'Female')+' teacher selected on this device.';
+}
 // Hide/show is handled by the floating teacher controls created in setupMovableConversation().
 $('male').onclick=()=>setGender('male');$('female').onclick=()=>setGender('female');
 $('begin').onclick=async()=>{const subject=$('subject').value;activeSteps=(stepPlans[subject]||[["Introduction",lessons[subject]||"Let's begin with the basics."],["Guided practice","Practise the skill slowly."],["Build confidence","Repeat and improve accuracy."],["Advanced practice","Ask for a more challenging exercise."]]).slice();activeStep=0;activeAdvanced=false;const practice=$('sargamPractice'),reference=$('amolVoiceReference'),scale=$('vocalScale');if(practice)practice.style.display=(subject==='singing'||subject==='hindustani')?'block':'none';if(reference)reference.style.display='none';if(scale)scale.style.display='none';if(subject==='singing'||subject==='hindustani'){renderSwaraGrid();await startGuidedSargam();return;}await teachCurrentStep();};
