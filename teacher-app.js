@@ -529,11 +529,11 @@ async function read(text,onDone){
   const voice=gender==='female'?'Aoede':'Charon';
   const audio=await makeTeacherAudio(spoken,lang,voice);
   if(run!==nativeSpeechRun)return;
-  if(avatar3d){
-   try{await avatar3d.speak(audio);if(run!==nativeSpeechRun)return;$('chatStatus').textContent='Teacher finished speaking in '+selectedLanguageName()+'.';onDone?.();return;}
-   catch(avatarError){console.warn('3D lip-sync unavailable; playing generated AI voice directly:',avatarError);}
-  }
-  playTeacherAudioBlob(audio,run,onDone);
+  // Always play the generated audio directly through the page audio output.
+  // The 3D avatar can resolve its speak() promise without audible playback on
+  // some browsers, which previously caused the teacher to appear silently done.
+  try{avatar3d?.stopSpeaking?.()}catch{}
+  await playTeacherAudioBlob(audio,run,onDone);
  }catch(error){
   if(run!==nativeSpeechRun)return;
   console.error('Selected-language teacher speech failed:',error);
