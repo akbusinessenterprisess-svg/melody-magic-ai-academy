@@ -22,7 +22,8 @@ body{background:radial-gradient(ellipse at 80% 0%,#3b170b44,transparent 40%),#05
 <div class="lesson-head"><div><div class="eyebrow" id="courseLevel">BEGINNER</div><h2 id="lessonTitle">Welcome to your lesson</h2></div><span class="muted" id="lessonCount"></span></div>
 <div class="progress"><span id="progressBar"></span></div>
 <div class="lesson-body"><h3 id="topicTitle">Let's begin</h3><p id="lessonIntro"></p><ol id="lessonSteps"></ol></div>
-<section class="video-panel" aria-label="Practical video lesson"><h3>▶ Watch practical lesson</h3><p id="videoTitle">Beginner demonstration</p><div class="video-frame"><iframe id="lessonVideo" src="https://www.youtube-nocookie.com/embed/gGBMy8FcxTs" title="Practical music lesson" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="video-link" id="videoOpen" href="https://www.youtube.com/watch?v=gGBMy8FcxTs" target="_blank" rel="noopener">Open video on YouTube</a><p class="muted">Video lessons are provided by their YouTube creators. Availability and ads are controlled by YouTube.</p></section>
+<section class="video-panel" aria-label="Practical video lesson"><h3>▶ Watch practical lesson</h3><p id="videoTitle">Beginner demonstration</p><div class="video-frame"><iframe id="lessonVideo" src="https://www.youtube-nocookie.com/embed/gGBMy8FcxTs" title="Practical music lesson" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="video-link" id="videoOpen" href="https://www.youtube.com/watch?v=gGBMy8FcxTs" target="_blank" rel="noopener">Open video on YouTube</a>
+<a class="video-link" id="lessonSearchLink" href="https://www.youtube.com/results?search_query=music+lesson" target="_blank" rel="noopener">Find a video for this exact lesson ↗</a><p class="muted">Video lessons are provided by their YouTube creators. Availability and ads are controlled by YouTube.</p></section>
 <div class="controls"><button class="btn" id="speakBtn">🔊 Hear teacher</button><button class="btn alt" id="stopBtn">Stop voice</button><button class="btn alt" id="nextBtn">Next lesson →</button></div>
 <div class="quiz"><h3>Quick knowledge check</h3><p id="question"></p><div id="answers"></div><button class="btn" id="checkBtn">Check answer</button><p class="feedback" id="feedback" aria-live="polite"></p></div>
 <p class="muted">Voice guide uses the speech voice available on your device. Lessons are educational guides, not a live human or generative AI tutor.</p>
@@ -74,6 +75,23 @@ $("nextBtn").addEventListener("click",()=>{if(index<courses[current].lessons.len
 $("speakBtn").addEventListener("click",()=>{if(!("speechSynthesis" in window)){$("feedback").textContent="Voice playback is not supported in this browser.";return;}speechSynthesis.cancel();const l=courses[current].lessons[index];const textToSay=l.title+". "+l.intro+" "+l.steps.join(". ");const utterance=new SpeechSynthesisUtterance(textToSay);utterance.rate=.9;utterance.pitch=1;speechSynthesis.speak(utterance);});
 $("stopBtn").addEventListener("click",()=>{if("speechSynthesis" in window)speechSynthesis.cancel();});
 const params=new URLSearchParams(location.search);if(courses[params.get("course")])current=params.get("course");renderCourses();renderLesson();
+</script>
+
+<script>
+(function(){
+  const originalRenderLesson = renderLesson;
+  function updateLessonVideoSearch(){
+    const lesson = courses[current].lessons[index];
+    const course = courses[current];
+    const query = [course.name, lesson.title, "beginner music lesson demonstration"].join(" ");
+    const link = document.getElementById("lessonSearchLink");
+    if(link){ link.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(query); link.textContent = "Find a video for: " + lesson.title + " ↗"; }
+    const title = document.getElementById("videoTitle");
+    if(title) title.textContent = lesson.title + " — course demonstration and extra lesson videos below";
+  }
+  renderLesson = function(){ originalRenderLesson(); updateLessonVideoSearch(); };
+  updateLessonVideoSearch();
+})();
 </script>
 </body>
 </html>
