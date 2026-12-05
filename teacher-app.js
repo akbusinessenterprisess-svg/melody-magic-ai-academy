@@ -828,48 +828,34 @@ async function cleanupLiveAudio(){
  try{avatar3d?.detachStream()}catch{}
 }
 async function beginVoiceConversation(){
- if(!ai){$('chatStatus').textContent='AI teacher is not connected. Check Firebase AI and App Check setup.';return;}
- if(!navigator.mediaDevices?.getUserMedia||!(window.AudioContext||window.webkitAudioContext)){
-  $('chatStatus').textContent='Live microphone is unavailable. Open the Academy in Chrome using its secure https:// address.';return;
- }
+ if(!ai||!chatSession){$('chatStatus').textContent='AI teacher is not connected. Check Firebase AI and App Check setup.';return;}
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){$('chatStatus').textContent='Voice input is not supported in this browser. Please use the latest Chrome browser.';return;}
  voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop voice conversation';
- $('chatStatus').textContent='Requesting microphone permission…';
+ $('chatStatus').textContent='Preparing your music teacher…';
  const subject=$('subject').value;
  activeSteps=(stepPlans[subject]||[['Introduction',lessons[subject]||'Let us begin with the basics.'],['Guided practice','Practise the skill slowly.'],['Build confidence','Repeat and improve accuracy.'],['Advanced practice','Build on the skill carefully.']]).slice();
  activeStep=0;activeAdvanced=false;awaitingActivity=true;
  const practice=$('sargamPractice'),reference=$('amolVoiceReference'),scale=$('vocalScale');
  if(practice)practice.style.display=(subject==='singing'||subject==='hindustani')?'block':'none';
  if(reference)reference.style.display='none';if(scale)scale.style.display='none';
- try{
-  liveAudioContext=new (window.AudioContext||window.webkitAudioContext)();await liveAudioContext.resume();
-  liveMicStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false},video:false});
-  $('chatStatus').textContent='Connecting your live music teacher…';
-  liveSession=await createLiveTeacherModel().connect();
-  if(liveSession.connectionPromise)await liveSession.connectionPromise;
-  await startLiveMicrophone(liveSession);liveReceiveTask=receiveLiveAudio(liveSession);voiceProcessing=false;
-  if(subject==='singing'||subject==='hindustani'){
-   guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamPendingConsent=false;guidedSargamActive=true;
-   $('swaraGrid').style.display='grid';$('playScale').parentElement.style.display='flex';$('saScale').parentElement.style.display='flex';$('playAaroh').parentElement.style.display='flex';$('alankarSelect').parentElement.style.display='flex';$('teacherSwara').style.display='inline-flex';$('sargamText').style.display='block';$('playTarget').style.display='inline-flex';$('pitchCheck').style.display='inline-flex';
-   showGuidedSargamStep();$('lessonText').textContent='Live singing lesson · '+currentVocalNote.name+'. Listen to the reference, sing the same note, then check your pitch.';
-   await liveSession.sendTextRealtime('You are now teaching a live one-to-one '+$('subject').selectedOptions[0].text+' lesson in '+selectedLanguageName()+'. Begin with only the highlighted '+currentVocalNote.name+' note ('+currentVocalNote.hz.toFixed(1)+' Hz). Speak naturally and warmly. Explain briefly how to listen, sing the note steadily, and use the visible “Hear selected swara” and “Sing & check pitch” controls. Do not claim you can hear or grade the student until a pitch result is provided. Wait for the student to try.');
-  }else{
-   const [topic,instruction]=activeSteps[0];$('lessonText').textContent=topic+' — '+instruction;
-   await liveSession.sendTextRealtime('Begin the first step of the selected '+$('subject').selectedOptions[0].text+' course in '+selectedLanguageName()+'. First topic: '+topic+'. Teaching instruction: '+instruction+'. Speak in a warm, natural conversational style. Give one short explanation and one practical action, then wait for the student.');
-  }
-  $('chatStatus').textContent='Live teacher connected · microphone is active. Speak naturally.';avatar3d?.setStatus?.('listening');
- }catch(error){
-  voiceMode=false;voiceProcessing=false;try{stopPitchCheck()}catch{}try{await cleanupLiveAudio()}catch{}
-  try{await liveSession?.close()}catch{}liveSession=null;liveController=null;
-  $('voiceMessage').textContent='🎙️ Start live voice conversation';
-  const reason=error?.name==='NotAllowedError'?'Microphone permission was denied. Allow it in Chrome site settings.':error?.name==='NotFoundError'?'No microphone was found. Connect a headset or use the phone microphone.':(error?.message||String(error));
-  $('chatStatus').textContent='Could not start the live teacher: '+reason;
+ liveSession=null;
+ if(subject==='singing'||subject==='hindustani'){
+  guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamPendingConsent=false;guidedSargamActive=true;
+  $('swaraGrid').style.display='grid';$('playScale').parentElement.style.display='flex';$('saScale').parentElement.style.display='flex';$('playAaroh').parentElement.style.display='flex';$('alankarSelect').parentElement.style.display='flex';$('teacherSwara').style.display='inline-flex';$('sargamText').style.display='block';$('playTarget').style.display='inline-flex';$('pitchCheck').style.display='inline-flex';
+  showGuidedSargamStep();
+  $('lessonText').textContent='Voice-guided singing lesson · '+currentVocalNote.name+'. Listen to the reference, sing the same note, then check your pitch.';
+  await speakGuidedSargam('Begin teaching the first required exercise now. Identify only the highlighted first swara, explain its target note and Hz, tell the student exactly where the visible Play control is, ask them to listen and then use the visible Sing control to check that one note. Speak only in the selected language '+selectedLanguageName()+'. Do not give a welcome speech or ask what they want to learn.');
+  return;
  }
+ await teachCurrentStep();
 }
 $('voiceMessage').onclick=async()=>{if(voiceMode){
- voiceMode=false;voiceProcessing=false;stopPitchCheck();try{speechRec?.stop()}catch{}try{await liveController?.stop()}catch{}
- await cleanupLiveAudio();try{await liveSession?.close()}catch{}
- liveController=null;liveSession=null;liveReceiveTask=null;nativeSpeechRun++;window.speechSynthesis?.cancel();
- $('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;
+ voiceMode=false;voiceProcessing=false;stopPitchCheck();try{speechRec?.stop()}catch{}
+ try{await liveController?.stop()}catch{}try{await liveSession?.close()}catch{}
+ liveController=null;liveSession=null;liveReceiveTask=null;await cleanupLiveAudio();
+ nativeSpeechRun++;window.speechSynthesis?.cancel();
+ $('voiceMessage').textContent='🎙️ Start voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;
  }beginVoiceConversation()};
 window.addEventListener('beforeunload',()=>{try{speechRec?.stop()}catch{};try{liveSession?.close()}catch{}});
 
