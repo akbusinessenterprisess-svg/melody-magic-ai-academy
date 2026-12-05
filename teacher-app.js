@@ -269,24 +269,48 @@ function selectSwara(index,play=false){
  $('pitchResult').textContent='Sing '+currentVocalNote.name+' ('+currentVocalNote.label+') steadily. Target '+currentVocalNote.hz.toFixed(1)+' Hz.';
  if(play)playSampleNote(currentVocalNote);
 }
+// A lightweight synthesized "aa" singing voice. Every partial follows the exact
+// swara frequency, with a vowel-like harmonic spectrum and a gentle vocal envelope.
+function scheduleSungSwara(ctx,hz,start,duration,destination,peak=.075){
+ const harmonics=14,partials=[];
+ const formants=[{f:800,w:1.0,b:260},{f:1250,w:.62,b:380},{f:2700,w:.20,b:750}];
+ for(let h=1;h<=harmonics;h++){
+  const freq=hz*h;if(freq>9000)break;
+  let weight=.10/Math.pow(h,.72);
+  for(const formant of formants)weight+=formant.w*Math.exp(-Math.pow((freq-formant.f)/formant.b,2));
+  if(h===1)weight+=.7;
+  const osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(freq,start);
+  const level=Math.max(.0001,Math.min(.9,weight*.22));
+  gain.gain.setValueAtTime(.0001,start);
+  gain.gain.linearRampToValueAtTime(level,start+.075);
+  gain.gain.setValueAtTime(level,start+Math.max(.1,duration-.13));
+  gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
+  osc.connect(gain);gain.connect(destination);osc.start(start);osc.stop(start+duration+.02);
+  partials.push({osc,gain});
+ }
+ return partials;
+}
 async function playSampleNote(note=currentVocalNote){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio playback unsupported');
   if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  currentVocalNote=note;const start=ctx.currentTime+.04,duration=1.7;
-  const master=ctx.createGain();master.gain.setValueAtTime(.0001,start);master.gain.exponentialRampToValueAtTime(.12,start+.1);master.gain.setTargetAtTime(.0001,start+duration-.2,.14);master.connect(ctx.destination);
-  const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='triangle';osc.frequency.setValueAtTime(note.hz,start);gain.gain.value=1;osc.connect(gain);gain.connect(master);osc.start(start);osc.stop(start+duration);
-  $('chatStatus').textContent='Reference tone: '+note.name+' · '+note.label+' · '+note.hz.toFixed(1)+' Hz. Sing along.';
- }catch(e){$('chatStatus').textContent='Tone playback error: '+e.message}
+  currentVocalNote=note;const start=ctx.currentTime+.05,duration=2.0;
+  const master=ctx.createGain();master.gain.setValueAtTime(.0001,start);master.gain.linearRampToValueAtTime(.72,start+.08);master.gain.setValueAtTime(.72,start+duration-.12);master.gain.linearRampToValueAtTime(.0001,start+duration);master.connect(ctx.destination);
+  scheduleSungSwara(ctx,note.hz,start,duration,master);
+  $('chatStatus').textContent='AI vocal demonstration singing '+note.name+' · '+note.label+' · '+note.hz.toFixed(1)+' Hz. Sing it back.';
+ }catch(e){$('chatStatus').textContent='Sung note playback error: '+e.message}
 }
 async function playSargamSequence(indices){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio not supported');
   if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
   const notes=currentSwaraNotes(),step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
-  indices.forEach((idx,i)=>{const t=start+i*step,hz=notes[idx].hz,dur=step*.88;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='triangle';osc.frequency.setValueAtTime(hz,t);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.10,t+.06);gain.gain.setTargetAtTime(.0001,t+dur-.12,.06);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+dur);});
-  $('sargamText').textContent='Listen to the full phrase: '+indices.map(i=>swaraNames[i]).join(' · ')+'. Now sing the same phrase. Select individual swaras above to check each pitch.';
- }catch(e){$('sargamText').textContent='Playback error: '+e.message}
+  const master=ctx.createGain();master.gain.value=.82;master.connect(ctx.destination);
+  indices.forEach((idx,i)=>{const t=start+i*step;const note=notes[idx];scheduleSungSwara(ctx,note.hz,t,step*.88,master,.075);});
+  $('sargamText').textContent='AI vocal demonstration: '+indices.map(i=>swaraNames[i]).join(' · ')+'. Listen to the sung phrase, then sing it back. Each note follows the selected Sa scale.';
+  $('chatStatus').textContent='AI teacher singing the swara sequence…';
+ }catch(e){$('sargamText').textContent='Sung demonstration playback error: '+e.message;$('chatStatus').textContent='Audio error: '+e.message}
 }
 async function playVoiceReferenceThenGuide(indices){await playSargamSequence(indices)}
 $('playAaroh').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);
