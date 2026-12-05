@@ -1,6 +1,6 @@
 import {auth,onAuthStateChanged,db,doc,getDoc,setDoc,serverTimestamp} from './firebase.js';
 let TalkingAvatar=null,AVATARS=null;
-let initializeApp,initializeAppCheck,ReCaptchaEnterpriseProvider,getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality;
+let initializeApp,initializeAppCheck,ReCaptchaEnterpriseProvider,getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality,startAudioConversation;
 let firebaseModulesReady=false;
 try{
  const [appModule,checkModule,aiModule]=await Promise.all([
@@ -10,7 +10,7 @@ try{
  ]);
  ({initializeApp}=appModule);
  ({initializeAppCheck,ReCaptchaEnterpriseProvider}=checkModule);
- ({getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality}=aiModule);
+ ({getAI,GoogleAIBackend,getGenerativeModel,getLiveGenerativeModel,ResponseModality,startAudioConversation}=aiModule);
  firebaseModulesReady=true;
 }catch(error){
  const message='FIREBASE MODULE LOAD FAILED: '+(error?.message||String(error));
@@ -910,27 +910,45 @@ async function cleanupLiveAudio(){
  try{avatar3d?.detachStream()}catch{}
 }
 async function beginVoiceConversation(){
- if(!ai||!chatSession){$('chatStatus').textContent='AI teacher is not connected. Check Firebase AI and App Check setup.';return;}
- const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Recognition){$('chatStatus').textContent='Voice input is not supported in this browser. Please use the latest Chrome browser.';return;}
- voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop voice conversation';
- $('chatStatus').textContent='Preparing your music teacher…';
+ if(!ai||!chatSession){$('chatStatus').textContent='AI teacher is not connected. Firebase AI and App Check must be ready.';return;}
+ if(!navigator.mediaDevices?.getUserMedia){$('chatStatus').textContent='Live microphone is not supported in this browser. Open the academy in the latest Chrome.';return;}
+ voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop live AI teacher';
+ $('chatStatus').textContent='Connecting to your live music teacher…';
  const subject=$('subject').value;
  activeSteps=(stepPlans[subject]||[['Introduction',lessons[subject]||'Let us begin with the basics.'],['Guided practice','Practise the skill slowly.'],['Build confidence','Repeat and improve accuracy.'],['Advanced practice','Build on the skill carefully.']]).slice();
  activeStep=0;activeAdvanced=false;awaitingActivity=true;
  const practice=$('sargamPractice'),reference=$('amolVoiceReference'),scale=$('vocalScale');
  if(practice)practice.style.display=(subject==='singing'||subject==='hindustani')?'block':'none';
  if(reference)reference.style.display='none';if(scale)scale.style.display='none';
- liveSession=null;
  if(subject==='singing'||subject==='hindustani'){
   guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamPendingConsent=false;guidedSargamActive=true;
   $('swaraGrid').style.display='grid';$('playScale').parentElement.style.display='flex';$('saScale').parentElement.style.display='flex';$('playAaroh').parentElement.style.display='flex';$('alankarSelect').parentElement.style.display='flex';$('teacherSwara').style.display='inline-flex';$('sargamText').style.display='block';$('playTarget').style.display='inline-flex';$('pitchCheck').style.display='inline-flex';
   showGuidedSargamStep();
-  $('lessonText').textContent='Voice-guided singing lesson · '+currentVocalNote.name+'. Listen to the reference, sing the same note, then check your pitch.';
-  await speakGuidedSargam('Begin teaching the first required exercise now. Identify only the highlighted first swara, explain its target note and Hz, tell the student exactly where the visible Play control is, ask them to listen and then use the visible Sing control to check that one note. Speak only in the selected language '+selectedLanguageName()+'. Do not give a welcome speech or ask what they want to learn.');
-  return;
+  $('lessonText').textContent='Live singing lesson · '+currentVocalNote.name+'. Your teacher will demonstrate, listen, and guide your practice.';
+ }else{
+  $('lessonText').textContent='Your live '+$('subject').selectedOptions[0].text+' lesson is starting. Speak to your teacher naturally.';
  }
- await teachCurrentStep();
+ try{
+  liveSession=await createLiveTeacherModel().connect();
+  if(liveSession.connectionPromise)await liveSession.connectionPromise;
+  liveController=await startAudioConversation(liveSession);
+  voiceProcessing=false;
+  $('chatStatus').textContent='LIVE · Your teacher is listening. Speak naturally.';
+  $('status').textContent='Live AI music teacher connected.';
+  avatar3d?.setStatus?.('listening');
+  const lang=selectedLanguageName();
+  const opening=subject==='singing'||subject==='hindustani'
+   ?'Start the live lesson now in '+lang+'. Greet the student briefly, then teach only the first highlighted swara '+swaraHindi[guidedSargamFlow[0].index]+'. Explain how to hear its reference and sing it. Tell them the exact visible Play and Sing & check pitch controls. Wait for the student to sing; listen to their live voice and give specific, kind feedback. Do not jump ahead.'
+   :'Start teaching the selected course now in '+lang+'. Greet the student briefly, introduce the first lesson step: '+activeSteps[0][0]+'. Explain one small idea, demonstrate verbally where useful, give one exercise, then pause and listen. Respond to the student naturally in real time. Correct mistakes and progress step by step. Do not ask what they want to learn.';
+  await liveSession.send(opening,true);
+ }catch(error){
+  voiceMode=false;voiceProcessing=false;
+  try{await liveController?.stop()}catch{}try{await liveSession?.close()}catch{}
+  liveController=null;liveSession=null;
+  $('voiceMessage').textContent='🎙️ Start live voice conversation';
+  $('chatStatus').textContent='Live teacher could not connect: '+(error?.message||String(error));
+  $('status').textContent='Live connection unavailable. Check microphone permission and Firebase AI Live API access.';
+ }
 }
 $('voiceMessage').onclick=async()=>{if(voiceMode){
  voiceMode=false;voiceProcessing=false;stopPitchCheck();try{speechRec?.stop()}catch{}
