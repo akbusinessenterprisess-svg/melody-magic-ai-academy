@@ -281,6 +281,7 @@ async function loadAmolVoiceBank(ctx){
  }
  return amolVoiceBufferPromise;
 }
+let recordedVoiceSources=[];
 function scheduleRecordedSwara(ctx,buffer,note,start,duration,destination){
  const index=Math.max(0,Math.min(7,Number.isInteger(note.index)?note.index:currentSwaraIndex));
  const sample=amolVoiceNoteBank[index],rate=Math.max(.55,Math.min(1.8,note.hz/sample.hz));
@@ -291,6 +292,8 @@ function scheduleRecordedSwara(ctx,buffer,note,start,duration,destination){
  gain.gain.setValueAtTime(.88,start+Math.max(.08,duration-.10));
  gain.gain.linearRampToValueAtTime(.0001,start+duration);
  source.connect(gain);gain.connect(destination);
+ recordedVoiceSources.push(source);
+ source.onended=()=>{recordedVoiceSources=recordedVoiceSources.filter(item=>item!==source);};
  source.start(start,sample.offset,Math.min(sample.duration,duration*rate));
  return source;
 }
@@ -305,35 +308,49 @@ async function playSampleNote(note=currentVocalNote){
   $('chatStatus').textContent='Amol’s recorded singing: '+note.name+' · '+note.label+'. Sing it back.';
  }catch(e){$('chatStatus').textContent='Your vocal demonstration could not load: '+e.message;}
 }
-let sargamPlaybackQueue=Promise.resolve(),sargamSequencePlaying=false;
+let sargamPlaybackQueue=Promise.resolve(),sargamSequencePlaying=false,sargamQueueVersion=0,sargamActiveTimer=null,sargamActiveResolve=null;
+function stopSargamPlayback(){
+ sargamQueueVersion++;
+ if(sargamActiveTimer!==null){clearTimeout(sargamActiveTimer);sargamActiveTimer=null;}
+ recordedVoiceSources.forEach(source=>{try{source.stop(0);}catch(e){}});
+ recordedVoiceSources=[];
+ if(sargamActiveResolve){const resolve=sargamActiveResolve;sargamActiveResolve=null;resolve();}
+ sargamSequencePlaying=false;
+ sargamPlaybackQueue=Promise.resolve();
+ $('chatStatus').textContent='Singing demonstration stopped.';
+ $('sargamText').textContent='Playback stopped. Choose an Aaroh, Avroh or Alankar when you are ready.';
+}
 function playSargamSequence(indices){
  const sequence=Array.isArray(indices)?indices.slice():[];
  if(!sequence.length)return Promise.resolve();
+ const version=sargamQueueVersion;
  if(sargamSequencePlaying)$('chatStatus').textContent='Current singing sequence will finish first. Next sequence is waiting…';
- const playback=sargamPlaybackQueue.then(()=>playSargamSequenceNow(sequence));
+ const playback=sargamPlaybackQueue.then(()=>playSargamSequenceNow(sequence,version));
  sargamPlaybackQueue=playback.catch(()=>{});
  return playback;
 }
-async function playSargamSequenceNow(indices){
+async function playSargamSequenceNow(indices,version){
+ if(version!==sargamQueueVersion)return;
  sargamSequencePlaying=true;
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio not supported');
   if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  const buffer=await loadAmolVoiceBank(ctx),notes=currentSwaraNotes(),step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
+  const buffer=await loadAmolVoiceBank(ctx);if(version!==sargamQueueVersion)return;
+  const notes=currentSwaraNotes(),step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
   const master=ctx.createGain();master.gain.value=.94;master.connect(ctx.destination);
   indices.forEach((idx,i)=>{const note=notes[idx];scheduleRecordedSwara(ctx,buffer,note,start+i*step,step*.88,master);});
   const totalDuration=(indices.length-1)*step+step*.88;
   $('sargamText').textContent='Amol’s recorded singing: '+indices.map(i=>swaraNames[i]).join(' · ')+'. Listen, then sing the same phrase. The sequence follows your selected Sa.';
   $('chatStatus').textContent='Playing your recorded singing voice…';
-  // Keep this sequence in control until its final note has fully finished.
-  await new Promise(resolve=>setTimeout(resolve,Math.ceil(totalDuration*1000)+120));
- }catch(e){$('sargamText').textContent='Your recorded vocal library could not load: '+e.message;$('chatStatus').textContent='Vocal audio error: '+e.message;}
- finally{sargamSequencePlaying=false;}
+  await new Promise(resolve=>{sargamActiveResolve=resolve;sargamActiveTimer=setTimeout(()=>{sargamActiveTimer=null;sargamActiveResolve=null;resolve();},Math.ceil(totalDuration*1000)+120);});
+ }catch(e){if(version===sargamQueueVersion){$('sargamText').textContent='Your recorded vocal library could not load: '+e.message;$('chatStatus').textContent='Vocal audio error: '+e.message;}}
+ finally{if(version===sargamQueueVersion)sargamSequencePlaying=false;}
 }
 async function playVoiceReferenceThenGuide(indices){await playSargamSequence(indices)}
 $('playAaroh').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);
 $('playAvroh').onclick=()=>playSargamSequence([7,6,5,4,3,2,1,0]);
 $('playAlankar').onclick=()=>playSargamSequence(alankarPatterns[Number($('alankarSelect').value)||0]);
+$('stopSargam').onclick=stopSargamPlayback;
 $('saScale').onchange=()=>{renderSwaraGrid();$('sargamText').textContent='Sa changed. The note targets and Hz values have been recalculated.'};
 function estimatePitch(buffer,sampleRate){
  let energy=0;for(let i=0;i<buffer.length;i++)energy+=buffer[i]*buffer[i];if(Math.sqrt(energy/buffer.length)<.0035)return null;
