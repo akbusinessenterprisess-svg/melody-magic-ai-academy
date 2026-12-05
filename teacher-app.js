@@ -571,9 +571,9 @@ async function playTeacherAudioBlob(blob,run,onDone){
   $('chatStatus').textContent='AI teacher speaking…';
  }catch(error){
   if(run!==nativeSpeechRun)return;
-  console.error('AI teacher audio playback failed:',error);
-  $('chatStatus').textContent='AI voice playback failed: '+(error?.message||String(error))+'. Tap Start guided lesson once and try again.';
-  onDone?.();
+  console.error('AI teacher audio playback failed; using browser speech fallback:',error);
+  $('chatStatus').textContent='AI audio playback unavailable. Switching to the device teacher voice…';
+  speakWithDeviceVoice(lastSpokenText||'Let us continue the lesson.', $('voiceLang')?.value||'en-US', run, onDone);
  }
 }
 async function read(text,onDone){
@@ -606,9 +606,9 @@ async function read(text,onDone){
   await playTeacherAudioBlob(audio,run,onDone);
  }catch(error){
   if(run!==nativeSpeechRun)return;
-  console.error('Selected-language teacher speech failed:',error);
-  $('chatStatus').textContent='Could not prepare '+selectedLanguageName()+' speech: '+(error?.message||String(error))+'. English fallback is disabled.';
-  onDone?.();
+  console.error('Selected-language AI speech failed; using browser speech fallback:',error);
+  $('chatStatus').textContent='AI voice service unavailable. Switching to the device voice for this lesson…';
+  speakWithDeviceVoice(spoken,lang,run,onDone);
  }
 }
 
