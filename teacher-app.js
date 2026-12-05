@@ -212,7 +212,8 @@ async function load3DTeacher(){
 }
 function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;const liveControls=getVisibleControlGuide();return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. ACTUAL CONTROLS ON THIS PAGE RIGHT NOW:\n${liveControls}\nYou are also the student's website navigation coach. Give precise, step-by-step instructions naming the exact visible button or dropdown label and where it appears. Tell the student what to tap, what to select, what to switch on, and what should happen next. Never invent a control, never refer to a hidden or disabled control, and never assume the student knows the interface. Give only the next action, then wait for the student. Teach one small concept at a time in a natural spoken-teaching style: explain, demonstrate the action, pause for the student to try, then give specific feedback. Keep a warm, clear, encouraging teaching manner that sounds natural in the selected language. Avoid generic praise without evidence. NEVER ask the student what they like to do, what activity they want, or what they want to learn next. The selected course and current syllabus determine the lesson: choose the correct next exercise yourself and teach it in sequence. Do not offer activity menus or make the student design the lesson. Give a short explanation, demonstrate or play the correct reference when the page supports it, name the exact visible control to use, wait for the student to perform that exercise, evaluate only with real available measurements, correct errors, and proceed to the next required exercise only when ready. Ask only brief lesson-related checking questions when they are necessary; do not use preference questions. If a course has no measurement tool, explain that limitation honestly and guide practice without pretending to assess it. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page plays calibrated electronic swara reference tones and can measure the student's steady microphone pitch against the selected swara. Never give automatic praise such as 'wow', 'nice', 'perfect', 'excellent sur' or 'correct' just because the student spoke or speech recognition returned words. Speech recognition does not detect musical pitch. Only comment on pitch when the app provides a measured pitch result. If no measurement is supplied, clearly say: 'I have not measured your sur yet; play the reference tone and use Sing & check pitch.' For Sargam, teach one swara at a time: show Sa Re Ga Ma Pa Dha Ni Sa′, identify the selected swara, state its target note and Hz, play its reference tone, ask the student to sing it back, and explain measured sharp/flat cents feedback. Do not claim perfect pitch or grade an entire phrase from a single-note measurement. Keep replies to 1-3 short spoken sentences.`}
 function status(msg){const el=$('status');if(el)el.textContent=msg;}
-let sampleNoteContext=null;
+let sampleNoteContext=null,amolVoiceBufferPromise=null;
+const amolVoiceNoteBank=[{offset:0,duration:1.60,hz:138.81},{offset:1.72,duration:1.60,hz:155.86},{offset:3.44,duration:1.60,hz:174.99},{offset:5.16,duration:1.60,hz:185.34},{offset:6.88,duration:1.60,hz:207.50},{offset:8.60,duration:1.60,hz:233.28},{offset:10.32,duration:1.60,hz:262.17},{offset:12.04,duration:1.60,hz:276.93}];
 let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckPending=false,pitchCheckAnalyser=null,pitchCheckBuffer=null,pitchCheckSource=null,pitchCheckSharedStream=false;
 const swaraNames=['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'];
 const swaraHindi=['सा','रे','ग','म','प','ध','नि','सा′'];
@@ -229,10 +230,10 @@ const alankarPatterns=[
  [0,1,3,2,4,3,5,4,6,5,7,6,7,5,6,4,5,3,4,2,3,1,2,0]
 ];
 const sargamOffsets=[0,2,4,5,7,9,11,12];
-let currentSwaraIndex=0,currentVocalNote={name:'Sa',label:'C♯4',hz:277.18,midi:61};
+let currentSwaraIndex=0,currentVocalNote={name:'Sa',label:'C♯3',hz:138.59,midi:49,index:0};
 function midiHz(midi){return 440*Math.pow(2,(midi-69)/12)}
 function noteLabel(midi){const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];return names[(midi%12+12)%12]+(Math.floor(midi/12)-1)}
-function currentSwaraNotes(){const base=Number($('saScale').value)+12;return swaraNames.map((name,i)=>{const midi=base+sargamOffsets[i];return {name,label:noteLabel(midi),midi,hz:midiHz(midi),index:i}})}
+function currentSwaraNotes(){const base=Number($('saScale').value);return swaraNames.map((name,i)=>{const midi=base+sargamOffsets[i];return {name,label:noteLabel(midi),midi,hz:midiHz(midi),index:i}})}
 function renderSwaraGrid(){
  const notes=currentSwaraNotes();$('swaraGrid').innerHTML='';
  notes.forEach((note,i)=>{const b=document.createElement('button');b.type='button';b.className='swara-card'+(i===currentSwaraIndex?' active':'');b.innerHTML='<strong>'+swaraHindi[i]+'</strong><span>'+note.name+'</span><small>'+note.label+' · '+note.hz.toFixed(1)+' Hz</small>';b.addEventListener('click',()=>{if(guidedSargamPendingConsent){$('pitchResult').textContent='Your teacher will begin after you say yes. The full keyboard is ready.';return;}if(guidedSargamActive&&guidedSargamFlow[guidedSargamIndex]?.index!==i){$('pitchResult').textContent='Follow your teacher’s highlighted key first: '+swaraNames[guidedSargamFlow[guidedSargamIndex].index]+'. Complete it before moving ahead.';return;}selectSwara(i,true);});$('swaraGrid').append(b);});
@@ -269,48 +270,51 @@ function selectSwara(index,play=false){
  $('pitchResult').textContent='Sing '+currentVocalNote.name+' ('+currentVocalNote.label+') steadily. Target '+currentVocalNote.hz.toFixed(1)+' Hz.';
  if(play)playSampleNote(currentVocalNote);
 }
-// A lightweight synthesized "aa" singing voice. Every partial follows the exact
-// swara frequency, with a vowel-like harmonic spectrum and a gentle vocal envelope.
-function scheduleSungSwara(ctx,hz,start,duration,destination,peak=.075){
- const harmonics=14,partials=[];
- const formants=[{f:800,w:1.0,b:260},{f:1250,w:.62,b:380},{f:2700,w:.20,b:750}];
- for(let h=1;h<=harmonics;h++){
-  const freq=hz*h;if(freq>9000)break;
-  let weight=.10/Math.pow(h,.72);
-  for(const formant of formants)weight+=formant.w*Math.exp(-Math.pow((freq-formant.f)/formant.b,2));
-  if(h===1)weight+=.7;
-  const osc=ctx.createOscillator(),gain=ctx.createGain();
-  osc.type='sine';osc.frequency.setValueAtTime(freq,start);
-  const level=Math.max(.0001,Math.min(.9,weight*.22));
-  gain.gain.setValueAtTime(.0001,start);
-  gain.gain.linearRampToValueAtTime(level,start+.075);
-  gain.gain.setValueAtTime(level,start+Math.max(.1,duration-.13));
-  gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-  osc.connect(gain);gain.connect(destination);osc.start(start);osc.stop(start+duration+.02);
-  partials.push({osc,gain});
+// Recorded human vocal-note playback from Amol's own Sargam recording.
+// The eight sustained source swaras are arranged into any note sequence; playback-rate
+// adjustment follows the selected Sa. This is recorded singing, not an oscillator tone.
+async function loadAmolVoiceBank(ctx){
+ if(!amolVoiceBufferPromise){
+  amolVoiceBufferPromise=fetch('./assets/amol-vocal-notes.ogg?v=1')
+   .then(response=>{if(!response.ok)throw new Error('Your vocal note library is not uploaded yet.');return response.arrayBuffer();})
+   .then(data=>ctx.decodeAudioData(data));
  }
- return partials;
+ return amolVoiceBufferPromise;
+}
+function scheduleRecordedSwara(ctx,buffer,note,start,duration,destination){
+ const index=Math.max(0,Math.min(7,Number.isInteger(note.index)?note.index:currentSwaraIndex));
+ const sample=amolVoiceNoteBank[index],rate=Math.max(.55,Math.min(1.8,note.hz/sample.hz));
+ const source=ctx.createBufferSource(),gain=ctx.createGain();
+ source.buffer=buffer;source.playbackRate.setValueAtTime(rate,start);
+ gain.gain.setValueAtTime(.0001,start);
+ gain.gain.linearRampToValueAtTime(.88,start+.055);
+ gain.gain.setValueAtTime(.88,start+Math.max(.08,duration-.10));
+ gain.gain.linearRampToValueAtTime(.0001,start+duration);
+ source.connect(gain);gain.connect(destination);
+ source.start(start,sample.offset,Math.min(sample.duration,duration*rate));
+ return source;
 }
 async function playSampleNote(note=currentVocalNote){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio playback unsupported');
   if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  currentVocalNote=note;const start=ctx.currentTime+.05,duration=2.0;
-  const master=ctx.createGain();master.gain.setValueAtTime(.0001,start);master.gain.linearRampToValueAtTime(.72,start+.08);master.gain.setValueAtTime(.72,start+duration-.12);master.gain.linearRampToValueAtTime(.0001,start+duration);master.connect(ctx.destination);
-  scheduleSungSwara(ctx,note.hz,start,duration,master);
-  $('chatStatus').textContent='AI vocal demonstration singing '+note.name+' · '+note.label+' · '+note.hz.toFixed(1)+' Hz. Sing it back.';
- }catch(e){$('chatStatus').textContent='Sung note playback error: '+e.message}
+  const buffer=await loadAmolVoiceBank(ctx);currentVocalNote=note;
+  const start=ctx.currentTime+.05,duration=1.45,master=ctx.createGain();
+  master.gain.value=.92;master.connect(ctx.destination);
+  scheduleRecordedSwara(ctx,buffer,note,start,duration,master);
+  $('chatStatus').textContent='Amol’s recorded singing: '+note.name+' · '+note.label+'. Sing it back.';
+ }catch(e){$('chatStatus').textContent='Your vocal demonstration could not load: '+e.message;}
 }
 async function playSargamSequence(indices){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio not supported');
   if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  const notes=currentSwaraNotes(),step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
-  const master=ctx.createGain();master.gain.value=.82;master.connect(ctx.destination);
-  indices.forEach((idx,i)=>{const t=start+i*step;const note=notes[idx];scheduleSungSwara(ctx,note.hz,t,step*.88,master,.075);});
-  $('sargamText').textContent='AI vocal demonstration: '+indices.map(i=>swaraNames[i]).join(' · ')+'. Listen to the sung phrase, then sing it back. Each note follows the selected Sa scale.';
-  $('chatStatus').textContent='AI teacher singing the swara sequence…';
- }catch(e){$('sargamText').textContent='Sung demonstration playback error: '+e.message;$('chatStatus').textContent='Audio error: '+e.message}
+  const buffer=await loadAmolVoiceBank(ctx),notes=currentSwaraNotes(),step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
+  const master=ctx.createGain();master.gain.value=.94;master.connect(ctx.destination);
+  indices.forEach((idx,i)=>{const note=notes[idx];scheduleRecordedSwara(ctx,buffer,note,start+i*step,step*.88,master);});
+  $('sargamText').textContent='Amol’s recorded singing: '+indices.map(i=>swaraNames[i]).join(' · ')+'. Listen, then sing the same phrase. The sequence follows your selected Sa.';
+  $('chatStatus').textContent='Playing your recorded singing voice…';
+ }catch(e){$('sargamText').textContent='Your recorded vocal library could not load: '+e.message;$('chatStatus').textContent='Vocal audio error: '+e.message;}
 }
 async function playVoiceReferenceThenGuide(indices){await playSargamSequence(indices)}
 $('playAaroh').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);
