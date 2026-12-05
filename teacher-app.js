@@ -635,7 +635,51 @@ async function sendQuestion(question,autoVoice=false){
 }
 $('chatForm').onsubmit=e=>{e.preventDefault();const q=$('question').value.trim();$('question').value='';sendQuestion(q,false);};
 $('voiceLang').addEventListener('change',async()=>{const language=$('voiceLang').value;localStorage.setItem('mmacademy-teacher-language',language);refreshChatSession();const user=auth.currentUser;if(user){try{await setDoc(doc(db,'studentProgress',user.uid),{teacherLanguage:language},{merge:true});$('chatStatus').textContent=$('voiceLang').selectedOptions[0].text+' selected and synced to your account. Start a new lesson to hear the change.';}catch(error){$('chatStatus').textContent='Language selected on this device, but account sync failed: '+(error.message||error);}}else $('chatStatus').textContent=$('voiceLang').selectedOptions[0].text+' selected on this device. Sign in to sync it to your other device.';});
-function startListening(){if(!voiceMode||voiceProcessing)return;SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SpeechRecognitionCtor){voiceMode=false;$('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation is not supported in this browser. Try Chrome.';return;}try{speechRec=new SpeechRecognitionCtor();speechRec.lang=$('voiceLang').value;speechRec.interimResults=false;speechRec.continuous=false;speechRec.maxAlternatives=1;speechRec.onstart=()=>{$('chatStatus').textContent='Listening… speak naturally.'};speechRec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';if(spoken){voiceProcessing=true;sendQuestion(spoken,true)}};speechRec.onerror=e=>{if(voiceMode&&e.error!=='no-speech')$('chatStatus').textContent='Microphone: '+e.error};speechRec.onend=()=>{speechRec=null;if(voiceMode&&!voiceProcessing)setTimeout(()=>startListening(),350)};speechRec.start()}catch(e){speechRec=null;if(voiceMode)setTimeout(()=>startListening(),800)}}function createLiveTeacherModel(){
+function startListening(){
+ if(!voiceMode||voiceProcessing)return;
+ // Chrome on Android can fire both recognition.onend and the teacher's
+ // speech-complete callback. Reuse one restart path so two recognizers never
+ // compete for the 3.5 mm headset microphone/audio route.
+ if(speechRec)return;
+ if(startListening.restartTimer){clearTimeout(startListening.restartTimer);startListening.restartTimer=null;}
+ SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognitionCtor){voiceMode=false;$('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice input is not supported in this browser. Try Chrome.';return;}
+ try{
+  const recognition=new SpeechRecognitionCtor();
+  speechRec=recognition;
+  recognition.lang=$('voiceLang').value;
+  recognition.interimResults=false;
+  recognition.continuous=false;
+  recognition.maxAlternatives=1;
+  recognition.onstart=()=>{$('chatStatus').textContent='Listening… speak naturally.'};
+  recognition.onresult=e=>{
+   const spoken=e.results?.[0]?.[0]?.transcript||'';
+   if(spoken&&voiceMode&&!voiceProcessing){voiceProcessing=true;sendQuestion(spoken,true);}
+  };
+  recognition.onerror=e=>{
+   if(voiceMode&&e.error!=='no-speech')$('chatStatus').textContent='Microphone: '+e.error;
+  };
+  recognition.onend=()=>{
+   if(speechRec===recognition)speechRec=null;
+   // Only restart if no reply is being prepared/spoken. The onDone callback
+   // also calls startListening; the guard above coalesces both requests.
+   if(voiceMode&&!voiceProcessing){
+    startListening.restartTimer=setTimeout(()=>{
+     startListening.restartTimer=null;
+     startListening();
+    },700);
+   }
+  };
+  recognition.start();
+ }catch(e){
+  if(speechRec)speechRec=null;
+  if(voiceMode){
+   $('chatStatus').textContent='Could not start the microphone: '+(e.message||e);
+   startListening.restartTimer=setTimeout(()=>{startListening.restartTimer=null;startListening()},1200);
+  }
+ }
+}
+function createLiveTeacherModel(){
  return getLiveGenerativeModel(ai,{
   model:'gemini-3.1-flash-live-preview',
   systemInstruction:teacherPrompt()+' Speak naturally and conversationally. The spoken language MUST match the selected Conversation language. For Hindi, speak fluent native Indian Hindi with accurate Hindi pronunciation and natural Indian rhythm; never use English pronunciation for Hindi words. Keep the selected speaker identity: '+(gender==='female'?'adult female voice':'adult male voice')+'. Teach interactively according to the selected course syllabus and required practice sequence. Never ask what the student likes, wants to do, or wants to learn; select and teach the next required activity yourself. Ask only a brief question that checks understanding or the current exercise. Do not ask the student to type or press Send. For singing, use gentle and safe vocal guidance.',
