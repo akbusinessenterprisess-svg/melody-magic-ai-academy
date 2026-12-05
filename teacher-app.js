@@ -372,7 +372,7 @@ async function playRagaSequence(phrase='pakad'){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio playback is not supported.');
   if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
-  const buffer=await loadAmolVoiceBank(ctx),version=sargamQueueVersion;
+  const version=sargamQueueVersion,buffer=await loadAmolVoiceBank(ctx);if(version!==sargamQueueVersion)return;
   const step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08,master=ctx.createGain();master.gain.value=.94;master.connect(ctx.destination);
   notes.forEach((note,i)=>scheduleRecordedSwara(ctx,buffer,note,start+i*step,step*.88,master));
   const duration=(notes.length-1)*step+step*.88;
