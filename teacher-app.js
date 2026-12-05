@@ -305,16 +305,30 @@ async function playSampleNote(note=currentVocalNote){
   $('chatStatus').textContent='Amol’s recorded singing: '+note.name+' · '+note.label+'. Sing it back.';
  }catch(e){$('chatStatus').textContent='Your vocal demonstration could not load: '+e.message;}
 }
-async function playSargamSequence(indices){
+let sargamPlaybackQueue=Promise.resolve(),sargamSequencePlaying=false;
+function playSargamSequence(indices){
+ const sequence=Array.isArray(indices)?indices.slice():[];
+ if(!sequence.length)return Promise.resolve();
+ if(sargamSequencePlaying)$('chatStatus').textContent='Current singing sequence will finish first. Next sequence is waiting…';
+ const playback=sargamPlaybackQueue.then(()=>playSargamSequenceNow(sequence));
+ sargamPlaybackQueue=playback.catch(()=>{});
+ return playback;
+}
+async function playSargamSequenceNow(indices){
+ sargamSequencePlaying=true;
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error('Audio not supported');
   if(!sampleNoteContext)sampleNoteContext=new C();const ctx=sampleNoteContext;if(ctx.state==='suspended')await ctx.resume();
   const buffer=await loadAmolVoiceBank(ctx),notes=currentSwaraNotes(),step=Number($('alankarSpeed').value)||1.2,start=ctx.currentTime+.08;
   const master=ctx.createGain();master.gain.value=.94;master.connect(ctx.destination);
   indices.forEach((idx,i)=>{const note=notes[idx];scheduleRecordedSwara(ctx,buffer,note,start+i*step,step*.88,master);});
+  const totalDuration=(indices.length-1)*step+step*.88;
   $('sargamText').textContent='Amol’s recorded singing: '+indices.map(i=>swaraNames[i]).join(' · ')+'. Listen, then sing the same phrase. The sequence follows your selected Sa.';
   $('chatStatus').textContent='Playing your recorded singing voice…';
+  // Keep this sequence in control until its final note has fully finished.
+  await new Promise(resolve=>setTimeout(resolve,Math.ceil(totalDuration*1000)+120));
  }catch(e){$('sargamText').textContent='Your recorded vocal library could not load: '+e.message;$('chatStatus').textContent='Vocal audio error: '+e.message;}
+ finally{sargamSequencePlaying=false;}
 }
 async function playVoiceReferenceThenGuide(indices){await playSargamSequence(indices)}
 $('playAaroh').onclick=()=>playSargamSequence([0,1,2,3,4,5,6,7]);
