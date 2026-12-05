@@ -22,7 +22,7 @@ body{background:radial-gradient(ellipse at 80% 0%,#3b170b44,transparent 40%),#05
 <div class="lesson-head"><div><div class="eyebrow" id="courseLevel">BEGINNER</div><h2 id="lessonTitle">Welcome to your lesson</h2></div><span class="muted" id="lessonCount"></span></div>
 <div class="progress"><span id="progressBar"></span></div>
 <div class="lesson-body"><h3 id="topicTitle">Let's begin</h3><p id="lessonIntro"></p><ol id="lessonSteps"></ol></div>
-<section class="video-panel" aria-label="Practical video lesson"><h3>▶ Watch practical lesson</h3><p id="videoTitle">Beginner demonstration</p><div class="video-frame"><iframe id="lessonVideo" src="https://www.youtube-nocookie.com/embed/gGBMy8FcxTs" title="Practical music lesson" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="video-link" id="videoOpen" href="https://www.youtube.com/watch?v=gGBMy8FcxTs" target="_blank" rel="noopener">Open video on YouTube</a>
+<section class="video-panel" aria-label="Practical video lesson"><h3>▶ Watch practical lesson</h3><p id="videoTitle">Beginner demonstration</p><p id="videoCoach" class="muted">Watch the demonstration, then practise with your AI Teacher.</p><div class="video-frame"><iframe id="lessonVideo" src="https://www.youtube-nocookie.com/embed/gGBMy8FcxTs" title="Practical music lesson" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="video-link" id="videoOpen" href="https://www.youtube.com/watch?v=gGBMy8FcxTs" target="_blank" rel="noopener">Open video on YouTube</a>
 <a class="video-link" id="lessonSearchLink" href="https://www.youtube.com/results?search_query=music+lesson" target="_blank" rel="noopener">Find a video for this exact lesson ↗</a><p class="muted">Video lessons are provided by their YouTube creators. Availability and ads are controlled by YouTube.</p></section>
 <div class="controls"><button class="btn" id="speakBtn">🔊 Hear teacher</button><button class="btn alt" id="stopBtn">Stop voice</button><button class="btn alt" id="nextBtn">Next lesson →</button></div>
 <div class="quiz"><h3>Quick knowledge check</h3><p id="question"></p><div id="answers"></div><button class="btn" id="checkBtn">Check answer</button><p class="feedback" id="feedback" aria-live="polite"></p></div>
@@ -58,17 +58,41 @@ theory:{name:"Music Theory",icon:"🎼",lessons:[
 {title:"Understand rhythm values",intro:"Music notes can last for different lengths of time.",steps:["Clap four even beats.","Hold one clap for two beats.","Try two quicker claps inside one beat.","Keep the underlying pulse steady."],q:"What does rhythm organise?",a:["The timing of sounds","Only sound volume","Instrument colour"],correct:0}]}
 };
 const videoLessons={
-vocal:{id:"gGBMy8FcxTs",title:"The Complete Beginners Guide To Singing — Singeo"},
-guitar:{id:"jh7_FRlFPw4",title:"First Guitar Lesson for Complete Beginners — Good Guitarist"},
-piano:{id:"KExy0ixz60U",title:"First Piano Lesson: Basics + Chords — Piano with Nate"},
-drums:{id:"ondTlJEmPYA",title:"How To Play Drums: Beginner Drum Lesson — Drumeo"},
-indian:{id:"gGBMy8FcxTs",title:"Start with vocal fundamentals while we prepare Indian instrument demonstrations"},
-theory:{id:"KExy0ixz60U",title:"Learn note names on a keyboard — beginner piano demonstration"}
+vocal:[
+{id:null,title:"Breathing for singing — Mayoor Chaudhary",query:"Mayoor Chaudhary singing breathing exercise beginner",coach:"Watch the breathing demonstration, then return here. Keep every breath gentle; never force or hold it."},
+{id:"Mo73nXFYnEM",title:"How to practise Sa — Mayoor Chaudhary",start:0,query:"Mayoor Chaudhary how to practice Saa",coach:"Watch how the teacher finds and sustains Sa. Then hum one comfortable note and let the AI Teacher guide your practice."},
+{id:"m4BTZ43lgR8",title:"Sargam and Alankaar — Mayoor Chaudhary",start:0,query:"Mayoor Chaudhary Sargam Alankaar lesson",coach:"Listen to the clear swara examples. Then practise slowly with the academy's recorded vocal demonstration."}
+],
+guitar:[
+{id:"Z6E7SK3aQIg",title:"Beginner guitar setup and string names — Marty Music",start:0,query:"Marty Music beginner guitar string names",coach:"Watch the setup and string-name section first. Pause the video and identify each string on your own guitar."},
+{id:"Z6E7SK3aQIg",title:"Your first guitar chord: E minor — Marty Music",start:281,query:"Marty Music E minor beginner guitar chord",coach:"Watch the E-minor finger placement. Pause, place both fingers, then strum slowly and check that every string rings."},
+{id:"Z6E7SK3aQIg",title:"First strumming technique — Marty Music",start:360,query:"Marty Music beginner guitar strumming",coach:"Watch the strumming demonstration. Practise down-strums slowly while counting four even beats."}
+],
+piano:[
+{id:"a_kVafB-0C4",title:"Keyboard layout and note names — Piano From Scratch",start:45,query:"Piano From Scratch keyboard layout beginner",coach:"Watch the keyboard layout section. Find groups of two black keys and locate C just to their left."},
+{id:"a_kVafB-0C4",title:"Basic technique and five-note finger work — Piano From Scratch",start:165,query:"Piano From Scratch five note finger exercise",coach:"Watch the hand-position and five-note exercise. Keep your wrist relaxed and fingers gently curved."},
+{id:"a_kVafB-0C4",title:"Beginner keyboard pulse and practice — Piano From Scratch",start:308,query:"beginner piano steady beat pulse exercise",coach:"Watch the basic playing demonstration. Play four even notes and count aloud without speeding up."}
+],
+drums:[
+{id:"ondTlJEmPYA",title:"First drum beat — Drumeo",start:82,query:"Drumeo first drum beat beginner",coach:"Watch the first-beat section. Start slowly: hi-hat on even subdivisions, snare on 2 and 4, kick on 1 and 3."},
+{id:"ondTlJEmPYA",title:"Relaxed drumstick grip and coordination — Drumeo",start:44,query:"Drumeo beginner drum grip coordination",coach:"Watch the relaxed grip demonstration. Practise each hand separately before combining them."},
+{id:"ondTlJEmPYA",title:"First groove and drum fill — Drumeo",start:365,query:"Drumeo beginner first drum fill",coach:"Watch the first fill section, then return to the simple groove. Keep the pulse steady."}
+],
+indian:[
+{id:"mySdtXTg5bg",title:"Tabla lesson for beginners — Teentaal",start:0,query:"beginner tabla lesson dayan bayan bols",coach:"Watch the basic bol and theka demonstration. Say the bols clearly before trying them on the tabla."},
+{id:null,title:"Tanpura drone and Sa practice",query:"tanpura how to tune and use for Hindustani classical singing",coach:"Watch how the tanpura establishes Sa and Pa. Hum gently with the drone; do not strain to match an uncomfortable octave."},
+{id:"mySdtXTg5bg",title:"Tabla and Teentaal — beginner demonstration",start:0,query:"tabla teentaal beginner lesson",coach:"Listen for the 16-beat cycle and its return to sam. Clap the divisions before playing."}
+],
+theory:[
+{id:"6CFP9DF706s",title:"Musical alphabet and note names — Pianote",start:54,query:"Pianote musical alphabet note names",coach:"Watch the musical-alphabet section. Say C, D, E, F, G, A, B and identify them on a keyboard."},
+{id:"6CFP9DF706s",title:"How scales are built — Pianote",start:402,query:"Pianote major scale formula beginner",coach:"Watch the scale section. Then play the notes slowly and listen for the pattern."},
+{id:null,title:"Note values and rhythm for beginners",query:"beginner music theory note values rhythm counting lesson",coach:"Watch a note-values lesson, then clap quarter notes and half notes while keeping a steady pulse."}
+]
 };
 let current="vocal",index=0,selected=-1,completed={};
 const $=id=>document.getElementById(id);
 function renderCourses(){ $("courseList").innerHTML=Object.entries(courses).map(([key,c])=>'<button class="course-choice '+(key===current?'active':'')+'" data-course="'+key+'">'+c.icon+' '+c.name+'</button>').join("");document.querySelectorAll("[data-course]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.course;index=0;renderCourses();renderLesson()}));}
-function renderLesson(){const c=courses[current],l=c.lessons[index];const video=videoLessons[current];$("videoTitle").textContent=video.title;$("lessonVideo").src="https://www.youtube-nocookie.com/embed/"+video.id;$("lessonVideo").title=video.title;$("videoOpen").href="https://www.youtube.com/watch?v="+video.id;$("courseLevel").textContent=c.icon+" "+c.name+" • BEGINNER";$("lessonTitle").textContent=l.title;$("lessonCount").textContent="Lesson "+(index+1)+" of "+c.lessons.length;$("topicTitle").textContent=l.title;$("lessonIntro").textContent=l.intro;$("lessonSteps").innerHTML=l.steps.map(s=>"<li>"+s+"</li>").join("");$("question").textContent=l.q;$("answers").innerHTML=l.a.map((a,i)=>'<label><input type="radio" name="answer" value="'+i+'"> '+a+'</label>').join("");$("feedback").textContent="";selected=-1;$("progressBar").style.width=(index/c.lessons.length*100)+"%";$("nextBtn").textContent=index===c.lessons.length-1?"Finish course ✓":"Next lesson →";}
+function renderLesson(){const c=courses[current],l=c.lessons[index];const video=videoLessons[current][index];$("videoTitle").textContent=video.title;const frame=$("lessonVideo");const frameBox=frame.parentElement;if(video.id){frame.style.display="block";frame.src="https://www.youtube-nocookie.com/embed/"+video.id+(video.start?"?start="+video.start:"");frame.title=video.title;}else{frame.style.display="none";frame.removeAttribute("src");}const searchUrl="https://www.youtube.com/results?search_query="+encodeURIComponent(video.query);$("videoOpen").href=video.id?"https://www.youtube.com/watch?v="+video.id:searchUrl;$("videoOpen").textContent=video.id?"Open this video on YouTube":"Search YouTube for this lesson";$("lessonSearchLink").href=searchUrl;$("lessonSearchLink").textContent="More videos for this lesson ↗";$("videoCoach").textContent=video.coach;$("courseLevel").textContent=c.icon+" "+c.name+" • BEGINNER";$("lessonTitle").textContent=l.title;$("lessonCount").textContent="Lesson "+(index+1)+" of "+c.lessons.length;$("topicTitle").textContent=l.title;$("lessonIntro").textContent=l.intro;$("lessonSteps").innerHTML=l.steps.map(s=>"<li>"+s+"</li>").join("");$("question").textContent=l.q;$("answers").innerHTML=l.a.map((a,i)=>'<label><input type="radio" name="answer" value="'+i+'"> '+a+'</label>').join("");$("feedback").textContent="";selected=-1;$("progressBar").style.width=(index/c.lessons.length*100)+"%";$("nextBtn").textContent=index===c.lessons.length-1?"Finish course ✓":"Next lesson →";}
 $("courseList").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b){current=b.dataset.course;index=0;renderCourses();renderLesson()}});
 $("checkBtn").addEventListener("click",()=>{const choice=document.querySelector('input[name="answer"]:checked');if(!choice){$("feedback").textContent="Choose an answer first.";return;}if(Number(choice.value)===courses[current].lessons[index].correct){$("feedback").textContent="Correct! Well done. ✓";completed[current+"-"+index]=true;const saved=JSON.parse(localStorage.getItem("mmaPassedLessons")||"[]");const key=current+"-"+index;if(!saved.includes(key)){saved.push(key);localStorage.setItem("mmaPassedLessons",JSON.stringify(saved));localStorage.setItem("mmaXP",String(saved.length*25));} $("feedback").textContent="Correct! +25 XP 🎸";}else{$("feedback").textContent="Not quite. Review the lesson and try again.";}});
 $("nextBtn").addEventListener("click",()=>{if(index<courses[current].lessons.length-1){index++;renderLesson();}else{$("progressBar").style.width="100%";$("feedback").textContent="Course introduction completed. Keep practising regularly!";}});
@@ -82,12 +106,9 @@ const params=new URLSearchParams(location.search);if(courses[params.get("course"
   const originalRenderLesson = renderLesson;
   function updateLessonVideoSearch(){
     const lesson = courses[current].lessons[index];
-    const course = courses[current];
-    const query = [course.name, lesson.title, "beginner music lesson demonstration"].join(" ");
+    const video = videoLessons[current][index];
     const link = document.getElementById("lessonSearchLink");
-    if(link){ link.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(query); link.textContent = "Find a video for: " + lesson.title + " ↗"; }
-    const title = document.getElementById("videoTitle");
-    if(title) title.textContent = lesson.title + " — course demonstration and extra lesson videos below";
+    if(link){ link.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(video.query); link.textContent = "More videos for: " + lesson.title + " ↗"; }
   }
   renderLesson = function(){ originalRenderLesson(); updateLessonVideoSearch(); };
   updateLessonVideoSearch();
