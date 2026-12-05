@@ -108,7 +108,7 @@ const DEFAULT_FIREBASE_CONFIG={apiKey:"AIzaSyB-pmHqEOQfoWqIwzPPCvB5Gun5_mT5Hic",
 const APP_CHECK_SITE_KEY='6Ld7ozguAAAAAMkIK3UdjQxmyvGKNib1UYnENIVa';
 const stepPlans={
  singing:[["Breath and posture","Relax shoulders and jaw. Take a gentle breath and release it steadily without pushing."],["Find your comfortable Sa","Choose a comfortable starting pitch. Listen to Sa and hum gently for three seconds."],["Aaroh","Practise Sa Re Ga Ma Pa Dha Ni Sa slowly, one swara at a time."],["Avroh","Practise Sa′ Ni Dha Pa Ma Ga Re Sa, keeping every note steady."],["Alankar variations","Repeat simple two-note and three-note patterns, then gradually increase complexity."],["Practice checkpoint","Sing the phrase once slowly. Use the pitch guide to compare individual notes; the app does not judge your full singing performance."]],
- hindustani:[["Meet the seven shuddha swaras","Look at all eight swara cards: Sa Re Ga Ma Pa Dha Ni Sa′. Select each card to hear its calibrated reference tone and see its note name and frequency in Hz. Sing each note back one at a time, then press Sing & check pitch. Match the target within 15 cents; do not rush."],["Aaroh · ascending scale","Listen to Sa Re Ga Ma Pa Dha Ni Sa′. Play the full reference sequence, then sing along slowly. Check each swara individually if a note feels uncertain."],["Avroh · descending scale","Listen to Sa′ Ni Dha Pa Ma Ga Re Sa. Sing down slowly and keep every note steady."],["Aaroh and Avroh","Join both directions without rushing. Use the individual pitch checker to correct notes that are sharp or flat."],["Alankar 1–3","Practise straight, paired and three-note patterns. Listen first, then sing the pattern at the selected slow speed."],["Advanced Alankars","Try four-note turns, skips and wave patterns. Increase speed only when your notes are accurate."],["Practice checkpoint","Repeat your chosen pattern. Review the measured pitch feedback and ask for a harder variation when ready."]],
+ hindustani:[["Meet the seven shuddha swaras","Look at all eight swara cards: Sa Re Ga Ma Pa Dha Ni Sa′. Select each card to hear its calibrated reference tone and see its note name and frequency in Hz. Sing each note back one at a time, then press Sing & check pitch. Aim to come within about 40 cents. This is an approximate practice guide, not a formal exam."],["Aaroh · ascending scale","Listen to Sa Re Ga Ma Pa Dha Ni Sa′. Play the full reference sequence, then sing along slowly. Check each swara individually if a note feels uncertain."],["Avroh · descending scale","Listen to Sa′ Ni Dha Pa Ma Ga Re Sa. Sing down slowly and keep every note steady."],["Aaroh and Avroh","Join both directions without rushing. Use the individual pitch checker to correct notes that are sharp or flat."],["Alankar 1–3","Practise straight, paired and three-note patterns. Listen first, then sing the pattern at the selected slow speed."],["Advanced Alankars","Try four-note turns, skips and wave patterns. Increase speed only when your notes are accurate."],["Practice checkpoint","Repeat your chosen pattern. Review the measured pitch feedback and ask for a harder variation when ready."]],
  carnatic:[["Set your sruti","Find a comfortable tonic and hold Sa steadily."],["Basic swaras","Practise Sa Ri Ga Ma Pa Da Ni Sa slowly."],["Arohanam","Sing the ascending swara sequence clearly."],["Avarohanam","Sing the descending sequence without rushing."],["Janta and simple patterns","Practise paired swaras and short repeating patterns."],["Advanced patterns","Ask for faster patterns or more complex exercises when ready."]],
  guitar:[["Instrument setup","Sit comfortably, tune the strings and relax both hands."],["Open strings","Learn E A D G B E from thickest to thinnest."],["First chord","Form a simple chord and check each string rings clearly."],["Chord changes","Move between two chords slowly and cleanly."],["Rhythm practice","Play a steady down-up strumming pattern."],["Advanced practice","Request barre chords, scales or a harder rhythm."]],
  bass:[["Posture and tuning","Hold the bass comfortably and tune E A D G."],["Open strings","Play each open string evenly."],["Finger technique","Alternate plucking fingers with a relaxed hand."],["Root-note groove","Play root notes in time with a slow beat."],["Advanced groove","Add octaves, muting and syncopation."]],
@@ -197,7 +197,7 @@ async function load3DTeacher(){
 function teacherPrompt(){const selected=$('voiceLang').selectedOptions[0].text;const liveControls=getVisibleControlGuide();return `You are a patient, warm ${gender==='female'?'female':'male'} music teacher. STRICT LANGUAGE LOCK: The selected language is ${selected} (${ $('voiceLang').value }). Every word of your reply must be in ${selected} only. Never reply in Hindi unless Hindi is selected. Never switch languages based on the student's language. Use the selected language for greeting, lesson, questions, praise and corrections. Current subject: ${$('subject').selectedOptions[0].text}. ACTUAL CONTROLS ON THIS PAGE RIGHT NOW:\n${liveControls}\nYou are also the student's website navigation coach. Give precise, step-by-step instructions naming the exact visible button or dropdown label and where it appears. Tell the student what to tap, what to select, what to switch on, and what should happen next. Never invent a control, never refer to a hidden or disabled control, and never assume the student knows the interface. Give only the next action, then wait for the student. Teach one small concept at a time in a natural spoken-teaching style: explain, demonstrate the action, pause for the student to try, then give specific feedback. Keep a warm, clear, encouraging teaching manner that sounds natural in the selected language. Avoid generic praise without evidence. NEVER ask the student what they like to do, what activity they want, or what they want to learn next. The selected course and current syllabus determine the lesson: choose the correct next exercise yourself and teach it in sequence. Do not offer activity menus or make the student design the lesson. Give a short explanation, demonstrate or play the correct reference when the page supports it, name the exact visible control to use, wait for the student to perform that exercise, evaluate only with real available measurements, correct errors, and proceed to the next required exercise only when ready. Ask only brief lesson-related checking questions when they are necessary; do not use preference questions. If a course has no measurement tool, explain that limitation honestly and guide practice without pretending to assess it. Give safe gentle singing guidance. Do not claim to see or hear performance unless input actually provides it. IMPORTANT AUDIO HONESTY: Your spoken text-to-speech voice does not sing melodies. The page plays calibrated electronic swara reference tones and can measure the student's steady microphone pitch against the selected swara. Never give automatic praise such as 'wow', 'nice', 'perfect', 'excellent sur' or 'correct' just because the student spoke or speech recognition returned words. Speech recognition does not detect musical pitch. Only comment on pitch when the app provides a measured pitch result. If no measurement is supplied, clearly say: 'I have not measured your sur yet; play the reference tone and use Sing & check pitch.' For Sargam, teach one swara at a time: show Sa Re Ga Ma Pa Dha Ni Sa′, identify the selected swara, state its target note and Hz, play its reference tone, ask the student to sing it back, and explain measured sharp/flat cents feedback. Do not claim perfect pitch or grade an entire phrase from a single-note measurement. Keep replies to 1-3 short spoken sentences.`}
 function status(msg){const el=$('status');if(el)el.textContent=msg;}
 let sampleNoteContext=null;
-let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckPending=false,pitchCheckAnalyser=null,pitchCheckBuffer=null,pitchCheckSource=null;
+let pitchCheckStream=null,pitchCheckFrame=0,pitchCheckActive=false,pitchCheckPending=false,pitchCheckAnalyser=null,pitchCheckBuffer=null,pitchCheckSource=null,pitchCheckSharedStream=false;
 const swaraNames=['Sa','Re','Ga','Ma','Pa','Dha','Ni','Sa′'];
 const swaraHindi=['सा','रे','ग','म','प','ध','नि','सा′'];
 const alankarPatterns=[
@@ -353,109 +353,109 @@ async function speakGuidedSargam(instruction){
 }
 async function guidedPitchResult(cents,hz){
  const step=guidedSargamFlow[guidedSargamIndex];if(!step||!guidedSargamActive)return;
- const note=currentVocalNote,abs=Math.abs(cents),passed=abs<=15;
- $('pitchMeterFill').style.width=Math.max(0,Math.min(100,100-abs/3))+'%';
- $('pitchMeterFill').style.background=passed?'#36c98f':abs<=60?'#f5c542':'#e06a54';
- const feedback=passed?'Good work. Your measured pitch is close to the reference.':cents>0?'Your note is a little sharp. Relax and bring it slightly lower, then try again.':'Your note is a little flat. Bring it slightly higher, then try again.';
- $('pitchResult').textContent='Measured '+hz.toFixed(1)+' Hz · '+(cents>0?'+':'')+cents+' cents. '+feedback;
+ const note=currentVocalNote,abs=Math.abs(cents),passed=abs<=40;
+ const score=Math.max(0,Math.min(100,Math.round(100-abs*.8)));
+ $('pitchMeterFill').style.width=score+'%';
+ $('pitchMeterFill').style.background=passed?'#36c98f':abs<=90?'#f5c542':'#e06a54';
+ const feedback=passed?'Good work. Your note is close to the reference.':cents>0?'Your note is sharp. Relax and bring it slightly lower, then try again.':'Your note is flat. Bring it slightly higher, then try again.';
+ $('pitchResult').textContent='Practice estimate '+score+'/100 · '+hz.toFixed(1)+' Hz · '+(cents>0?'+':'')+cents+' cents. '+feedback;
+ let teacherMessage;
  if(passed){
   guidedSargamIndex++;
   const next=guidedSargamFlow[guidedSargamIndex];
   showGuidedSargamStep();
-  const message=next?'Good. You matched '+note.name+'. Now practise only '+swaraNames[next.index]+'.':'Good work. You have completed the guided practice.';
-  await speakGuidedSargam(message+(next?' Ask the student to press the visible Play '+swaraNames[next.index]+' button and sing only that note.':' Congratulate the student briefly.'));
- }else{
-  await speakGuidedSargam(feedback+' Ask the student to press Play '+note.name+' again and repeat only this note. Do not move to the next note until the pitch is close.');
- }
+  teacherMessage=next?'Good. You matched '+note.name+'. Now practise only '+swaraNames[next.index]+'.':'Good work. You have completed the guided practice.';
+  if(next)teacherMessage+=' Ask the student to press Play '+swaraNames[next.index]+' and sing only that note.';
+ }else teacherMessage=feedback+' Ask the student to repeat only '+note.name+'. Do not move to the next note yet.';
+ if(liveSession){await liveSession.sendTextRealtime('The microphone pitch check for '+note.name+' measured '+hz.toFixed(1)+' Hz, '+(cents>0?'plus ':'')+cents+' cents from the target. Approximate practice score '+score+'/100. '+teacherMessage+' Respond warmly and briefly in the selected language.');return;}
+ await speakGuidedSargam(teacherMessage);
 }
+
 function startPitchCheck(){
  if(pitchCheckActive||pitchCheckPending){stopPitchCheck();return}
  const C=window.AudioContext||window.webkitAudioContext;
  if(!navigator.mediaDevices?.getUserMedia||!C){
-  $('pitchResult').textContent='Microphone access is unavailable. Open the Academy in Chrome using its https:// address.';
+  $('pitchResult').textContent='Microphone access is unavailable. Open the Academy in Chrome using its secure https:// address.';
   $('chatStatus').textContent='Microphone needs Chrome, HTTPS and permission.';
   return;
  }
  pitchCheckPending=true;
  const button=$('pitchCheck');
  if(button){button.disabled=true;button.textContent='Requesting microphone…';}
- $('pitchResult').textContent='Allow microphone access if Chrome asks. Then sing the selected note steadily for 2–3 seconds.';
+ $('pitchResult').textContent='Allow microphone access if asked. Sing the selected note steadily for 2–3 seconds.';
  $('chatStatus').textContent='Connecting to your microphone…';
- navigator.mediaDevices.getUserMedia({audio:true,video:false}).then(async stream=>{
-  if(!pitchCheckPending){stream.getTracks().forEach(t=>t.stop());return;}
-  pitchCheckPending=false;
-  pitchCheckStream=stream;
+ const shared=!!(voiceMode&&liveMicStream&&liveAudioContext);
+ const openMic=shared?Promise.resolve(liveMicStream):navigator.mediaDevices.getUserMedia({
+  audio:{echoCancellation:{ideal:false},noiseSuppression:{ideal:false},autoGainControl:{ideal:false},channelCount:{ideal:1}},
+  video:false
+ });
+ openMic.then(async stream=>{
+  if(!pitchCheckPending){if(!shared)stream.getTracks().forEach(t=>t.stop());return;}
+  pitchCheckPending=false;pitchCheckSharedStream=shared;pitchCheckStream=stream;
   if(!sampleNoteContext)sampleNoteContext=new C();
   const ctx=sampleNoteContext;
   if(ctx.state!=='running')await ctx.resume();
   pitchCheckSource=ctx.createMediaStreamSource(stream);
-  pitchCheckAnalyser=ctx.createAnalyser();
-  pitchCheckAnalyser.fftSize=4096;
-  pitchCheckAnalyser.smoothingTimeConstant=0;
-  pitchCheckSource.connect(pitchCheckAnalyser);
-  pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);
-  pitchCheckActive=true;
+  pitchCheckAnalyser=ctx.createAnalyser();pitchCheckAnalyser.fftSize=4096;pitchCheckAnalyser.smoothingTimeConstant=0;
+  pitchCheckSource.connect(pitchCheckAnalyser);pitchCheckBuffer=new Float32Array(pitchCheckAnalyser.fftSize);pitchCheckActive=true;
   if(button){button.disabled=false;button.textContent='Listening… sing now';}
-  const track=stream.getAudioTracks()[0];
-  const settings=track?.getSettings?.()||{};
+  const settings=stream.getAudioTracks()[0]?.getSettings?.()||{};
   $('chatStatus').textContent='Microphone connected'+(settings.sampleRate?' · '+settings.sampleRate+' Hz':'')+'. Sing now.';
-  $('pitchResult').textContent='Listening to your microphone. Hold '+currentVocalNote.name+' steadily for 2–3 seconds.';
+  $('pitchResult').textContent='Listening. Hold '+currentVocalNote.name+' steadily for 2–3 seconds.';
   const samples=[];const started=performance.now();let last=0;
   const tick=()=>{
    if(!pitchCheckActive||!pitchCheckAnalyser)return;
    const now=performance.now();
-   if(now-last>=100){
-    last=now;
-    pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);
+   if(now-last>=120){
+    last=now;pitchCheckAnalyser.getFloatTimeDomainData(pitchCheckBuffer);
     const hz=estimatePitch(pitchCheckBuffer,ctx.sampleRate);
     if(hz&&hz>=65&&hz<=1100)samples.push(hz);
    }
    if(now-started<2800){pitchCheckFrame=requestAnimationFrame(tick);return;}
-   const valid=samples;
-   stopPitchCheck();
-   if(valid.length<4){
-    $('pitchResult').textContent='Microphone connected, but no steady sung note was detected. Check that your headset microphone is selected, move it near your mouth, then try again.';
-    $('chatStatus').textContent='No clear pitch detected. Try a steady “aa” sound for 3 seconds.';
-    $('pitchMeterFill').style.width='0%';
-    return;
+   const valid=samples;stopPitchCheck();
+   if(valid.length<5){
+    $('pitchResult').textContent='I could not detect a steady sung note. Check microphone permission and try a clear “aa” sound for 3 seconds.';
+    $('chatStatus').textContent='No clear pitch detected. Try again with the microphone closer to your mouth.';
+    $('pitchMeterFill').style.width='0%';return;
    }
-   valid.sort((a,b)=>a-b);
-   const hz=valid[Math.floor(valid.length/2)];
+   valid.sort((a,b)=>a-b);const hz=valid[Math.floor(valid.length/2)];
+   const deviations=valid.map(v=>Math.abs(1200*Math.log2(v/hz))).sort((a,b)=>a-b);
+   const stability=deviations[Math.floor(deviations.length/2)];
+   if(stability>65){
+    $('pitchResult').textContent='I heard your voice, but the note changed too much to score fairly. Hold one comfortable note steadily and try again.';
+    $('chatStatus').textContent='Note was not steady enough for a reliable estimate.';$('pitchMeterFill').style.width='0%';return;
+   }
    const cents=Math.round(1200*Math.log2(hz/currentVocalNote.hz));
-   $('chatStatus').textContent='Pitch measured from your microphone.';
+   $('chatStatus').textContent='Pitch measured from your microphone · approximate practice feedback.';
    if(guidedSargamActive)guidedPitchResult(cents,hz);
    else{
-    const abs=Math.abs(cents),passed=abs<=15;
-    $('pitchMeterFill').style.width=Math.max(0,Math.min(100,100-abs/3))+'%';
-    $('pitchMeterFill').style.background=passed?'#36c98f':abs<=60?'#f5c542':'#e06a54';
-    $('pitchResult').textContent='Measured '+hz.toFixed(1)+' Hz · '+(cents>0?'+':'')+cents+' cents from '+currentVocalNote.name+'. '+(passed?'Very close to the target.':cents>0?'Your note is sharp; bring it slightly lower.':'Your note is flat; bring it slightly higher.');
+    const abs=Math.abs(cents),score=Math.max(0,Math.min(100,Math.round(100-abs*.8))),passed=abs<=40;
+    $('pitchMeterFill').style.width=score+'%';$('pitchMeterFill').style.background=passed?'#36c98f':abs<=90?'#f5c542':'#e06a54';
+    const feedback=passed?'Good — your note is close.':cents>0?'Your note is sharp; bring it slightly lower.':'Your note is flat; bring it slightly higher.';
+    $('pitchResult').textContent='Practice estimate '+score+'/100 · '+hz.toFixed(1)+' Hz · '+(cents>0?'+':'')+cents+' cents. '+feedback;
+    if(liveSession)liveSession.sendTextRealtime('The student sang '+currentVocalNote.name+'. Pitch estimate '+score+'/100, '+(cents>0?'plus ':'')+cents+' cents from target. '+feedback+' Give one short spoken correction in the selected language.').catch(e=>$('chatStatus').textContent='Teacher response error: '+e.message);
    }
-  };
-  tick();
+  };tick();
  }).catch(error=>{
   pitchCheckPending=false;
-  stopPitchCheck();
   const reason=error?.name||error?.message||'Unknown microphone error';
   const help=error?.name==='NotAllowedError'?'Allow microphone permission for this site in Chrome site settings.':
-   error?.name==='NotFoundError'?'No microphone was found. Connect your headset or use the phone microphone.':
-   error?.name==='NotReadableError'?'The microphone is busy in another app. Close other apps using the mic and retry.':
-   error?.name==='OverconstrainedError'?'The selected microphone does not support the requested audio settings.':
-   'Check Chrome microphone permission and try again.';
-  $('pitchResult').textContent='Microphone error ('+reason+'). '+help;
-  $('chatStatus').textContent='Microphone could not start: '+reason;
+   error?.name==='NotFoundError'?'No microphone was found. Connect a headset or use the phone microphone.':
+   error?.name==='NotReadableError'?'The microphone is busy in another app. Close other apps using it and retry.':
+   error?.name==='OverconstrainedError'?'The microphone could not use the requested audio settings.':'Check Chrome microphone permission and try again.';
+  $('pitchResult').textContent='Microphone error ('+reason+'). '+help;$('chatStatus').textContent='Microphone could not start: '+reason;stopPitchCheck();
  });
 }
 function stopPitchCheck(){
- pitchCheckPending=false;
- pitchCheckActive=false;
- if(pitchCheckFrame)cancelAnimationFrame(pitchCheckFrame);
- pitchCheckFrame=0;
+ pitchCheckPending=false;pitchCheckActive=false;
+ if(pitchCheckFrame)cancelAnimationFrame(pitchCheckFrame);pitchCheckFrame=0;
  try{pitchCheckSource?.disconnect()}catch{}
- try{pitchCheckStream?.getTracks().forEach(t=>t.stop())}catch{}
- pitchCheckStream=null;pitchCheckSource=null;pitchCheckAnalyser=null;pitchCheckBuffer=null;
- const b=$('pitchCheck');
- if(b){b.disabled=false;b.textContent=guidedSargamActive?'🎤 Sing '+currentVocalNote.name:'🎤 Sing & check pitch';}
-}function waitForVoices(synth,timeout=1200){return new Promise(resolve=>{const existing=synth.getVoices();if(existing.length)return resolve(existing);let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',changed);resolve(synth.getVoices()||[])};const changed=()=>finish();synth.addEventListener?.('voiceschanged',changed);setTimeout(finish,timeout);});}
+ if(!pitchCheckSharedStream){try{pitchCheckStream?.getTracks().forEach(t=>t.stop())}catch{}}
+ pitchCheckSharedStream=false;pitchCheckStream=null;pitchCheckSource=null;pitchCheckAnalyser=null;pitchCheckBuffer=null;
+ const b=$('pitchCheck');if(b){b.disabled=false;b.textContent=guidedSargamActive?'🎤 Sing '+currentVocalNote.name:'🎤 Sing & check pitch';}
+}
+
+function waitForVoices(synth,timeout=1200){return new Promise(resolve=>{const existing=synth.getVoices();if(existing.length)return resolve(existing);let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',changed);resolve(synth.getVoices()||[])};const changed=()=>finish();synth.addEventListener?.('voiceschanged',changed);setTimeout(finish,timeout);});}
 let ttsAudioContext=null,ttsMediaDestination=null,ttsStreamAttached=false,ttsCurrentSource=null,ttsCooldownUntil=0;
 async function prepareTtsPlayback(){
  try{
@@ -784,7 +784,7 @@ function playLivePcm(bytes){
  const buffer=liveAudioContext.createBuffer(1,samples.length,24000);buffer.copyToChannel(samples,0);
  const source=liveAudioContext.createBufferSource();source.buffer=buffer;source.connect(liveOutput);
  const now=liveAudioContext.currentTime;liveNextPlayTime=Math.max(liveNextPlayTime,now+.04);
- source.start(liveNextPlayTime);liveNextPlayTime+=buffer.duration;
+ source.connect(liveAudioContext.destination);source.start(liveNextPlayTime);liveNextPlayTime+=buffer.duration;
 }
 async function receiveLiveAudio(session){
  try{
@@ -803,16 +803,16 @@ async function receiveLiveAudio(session){
  }catch(e){if(voiceMode)$('chatStatus').textContent='Audio receive error: '+(e.message||e)}
 }
 async function startLiveMicrophone(session){
- liveAudioContext=new (window.AudioContext||window.webkitAudioContext)();
- await liveAudioContext.resume();
+ if(!liveAudioContext)liveAudioContext=new (window.AudioContext||window.webkitAudioContext)();
+ if(liveAudioContext.state!=='running')await liveAudioContext.resume();
  liveOutput=liveAudioContext.createMediaStreamDestination();
  if(avatar3d?.attachStream)await avatar3d.attachStream(liveOutput.stream).catch(e=>console.warn('Avatar audio sync unavailable:',e));
- liveMicStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+ if(!liveMicStream)liveMicStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
  liveMicSource=liveAudioContext.createMediaStreamSource(liveMicStream);
  liveProcessor=liveAudioContext.createScriptProcessor(4096,1,1);
  liveMuteNode=liveAudioContext.createGain();liveMuteNode.gain.value=0;
  liveProcessor.onaudioprocess=e=>{
-  if(!voiceMode||!liveSession)return;
+  if(!voiceMode||!liveSession||pitchCheckActive)return;
   const channel=e.inputBuffer.getChannelData(0),resampled=resampleTo16k(channel,e.inputBuffer.sampleRate);
   if(resampled.length)session.sendAudioRealtime({data:floatToPcm16(resampled),mimeType:'audio/pcm'}).catch(e=>{if(voiceMode)$('chatStatus').textContent='Microphone audio send failed: '+(e.message||e)});
  };
@@ -829,32 +829,49 @@ async function cleanupLiveAudio(){
 }
 async function beginVoiceConversation(){
  if(!ai){$('chatStatus').textContent='AI teacher is not connected. Check Firebase AI and App Check setup.';return;}
- const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Recognition){$('chatStatus').textContent='Voice input is not supported in this browser. Open this page in Chrome.';return;}
+ if(!navigator.mediaDevices?.getUserMedia||!(window.AudioContext||window.webkitAudioContext)){
+  $('chatStatus').textContent='Live microphone is unavailable. Open the Academy in Chrome using its secure https:// address.';return;
+ }
  voiceMode=true;voiceProcessing=true;$('voiceMessage').textContent='⏹️ Stop voice conversation';
- $('chatStatus').textContent='Preparing your first '+selectedLanguageName()+' lesson…';
+ $('chatStatus').textContent='Requesting microphone permission…';
  const subject=$('subject').value;
  activeSteps=(stepPlans[subject]||[['Introduction',lessons[subject]||'Let us begin with the basics.'],['Guided practice','Practise the skill slowly.'],['Build confidence','Repeat and improve accuracy.'],['Advanced practice','Build on the skill carefully.']]).slice();
  activeStep=0;activeAdvanced=false;awaitingActivity=true;
  const practice=$('sargamPractice'),reference=$('amolVoiceReference'),scale=$('vocalScale');
  if(practice)practice.style.display=(subject==='singing'||subject==='hindustani')?'block':'none';
  if(reference)reference.style.display='none';if(scale)scale.style.display='none';
- if(subject==='singing'||subject==='hindustani'){
-  guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamPendingConsent=false;guidedSargamActive=true;
-  $('swaraGrid').style.display='grid';$('playScale').parentElement.style.display='flex';$('saScale').parentElement.style.display='flex';$('playAaroh').parentElement.style.display='flex';$('alankarSelect').parentElement.style.display='flex';$('teacherSwara').style.display='inline-flex';$('sargamText').style.display='block';$('playTarget').style.display='inline-flex';$('pitchCheck').style.display='inline-flex';
-  showGuidedSargamStep();
-  await speakGuidedSargam('Begin teaching the first required exercise now. Identify only the highlighted first swara, explain its target note and Hz, tell the student exactly where the visible Play control is, ask them to listen and then use the visible Sing control to check that one note. Speak only in the selected language '+selectedLanguageName()+'. Do not give a welcome speech, course announcement, or ask what they want to learn.');
-  return;
+ try{
+  liveAudioContext=new (window.AudioContext||window.webkitAudioContext)();await liveAudioContext.resume();
+  liveMicStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false},video:false});
+  $('chatStatus').textContent='Connecting your live music teacher…';
+  liveSession=await createLiveTeacherModel().connect();
+  if(liveSession.connectionPromise)await liveSession.connectionPromise;
+  await startLiveMicrophone(liveSession);liveReceiveTask=receiveLiveAudio(liveSession);voiceProcessing=false;
+  if(subject==='singing'||subject==='hindustani'){
+   guidedSargamFlow=buildGuidedSargamFlow();guidedSargamIndex=0;guidedSargamPendingConsent=false;guidedSargamActive=true;
+   $('swaraGrid').style.display='grid';$('playScale').parentElement.style.display='flex';$('saScale').parentElement.style.display='flex';$('playAaroh').parentElement.style.display='flex';$('alankarSelect').parentElement.style.display='flex';$('teacherSwara').style.display='inline-flex';$('sargamText').style.display='block';$('playTarget').style.display='inline-flex';$('pitchCheck').style.display='inline-flex';
+   showGuidedSargamStep();$('lessonText').textContent='Live singing lesson · '+currentVocalNote.name+'. Listen to the reference, sing the same note, then check your pitch.';
+   await liveSession.sendTextRealtime('You are now teaching a live one-to-one '+$('subject').selectedOptions[0].text+' lesson in '+selectedLanguageName()+'. Begin with only the highlighted '+currentVocalNote.name+' note ('+currentVocalNote.hz.toFixed(1)+' Hz). Speak naturally and warmly. Explain briefly how to listen, sing the note steadily, and use the visible “Hear selected swara” and “Sing & check pitch” controls. Do not claim you can hear or grade the student until a pitch result is provided. Wait for the student to try.');
+  }else{
+   const [topic,instruction]=activeSteps[0];$('lessonText').textContent=topic+' — '+instruction;
+   await liveSession.sendTextRealtime('Begin the first step of the selected '+$('subject').selectedOptions[0].text+' course in '+selectedLanguageName()+'. First topic: '+topic+'. Teaching instruction: '+instruction+'. Speak in a warm, natural conversational style. Give one short explanation and one practical action, then wait for the student.');
+  }
+  $('chatStatus').textContent='Live teacher connected · microphone is active. Speak naturally.';avatar3d?.setStatus?.('listening');
+ }catch(error){
+  voiceMode=false;voiceProcessing=false;try{stopPitchCheck()}catch{}try{await cleanupLiveAudio()}catch{}
+  try{await liveSession?.close()}catch{}liveSession=null;liveController=null;
+  $('voiceMessage').textContent='🎙️ Start live voice conversation';
+  const reason=error?.name==='NotAllowedError'?'Microphone permission was denied. Allow it in Chrome site settings.':error?.name==='NotFoundError'?'No microphone was found. Connect a headset or use the phone microphone.':(error?.message||String(error));
+  $('chatStatus').textContent='Could not start the live teacher: '+reason;
  }
- await teachCurrentStep();
 }
 $('voiceMessage').onclick=async()=>{if(voiceMode){
- voiceMode=false;voiceProcessing=false;try{speechRec?.stop()}catch{}
- try{await liveController?.stop()}catch{}
- await cleanupLiveAudio();
+ voiceMode=false;voiceProcessing=false;stopPitchCheck();try{speechRec?.stop()}catch{}try{await liveController?.stop()}catch{}
  await cleanupLiveAudio();try{await liveSession?.close()}catch{}
- liveController=null;liveSession=null;nativeSpeechRun++;window.speechSynthesis?.cancel();
+ liveController=null;liveSession=null;liveReceiveTask=null;nativeSpeechRun++;window.speechSynthesis?.cancel();
  $('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice conversation stopped.';return;
  }beginVoiceConversation()};
+window.addEventListener('beforeunload',()=>{try{speechRec?.stop()}catch{};try{liveSession?.close()}catch{}});
+
 window.addEventListener('beforeunload',()=>{try{speechRec?.stop()}catch{}});
 }
