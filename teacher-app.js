@@ -636,11 +636,10 @@ async function sendQuestion(question,autoVoice=false){
 $('chatForm').onsubmit=e=>{e.preventDefault();const q=$('question').value.trim();$('question').value='';sendQuestion(q,false);};
 $('voiceLang').addEventListener('change',async()=>{const language=$('voiceLang').value;localStorage.setItem('mmacademy-teacher-language',language);refreshChatSession();const user=auth.currentUser;if(user){try{await setDoc(doc(db,'studentProgress',user.uid),{teacherLanguage:language},{merge:true});$('chatStatus').textContent=$('voiceLang').selectedOptions[0].text+' selected and synced to your account. Start a new lesson to hear the change.';}catch(error){$('chatStatus').textContent='Language selected on this device, but account sync failed: '+(error.message||error);}}else $('chatStatus').textContent=$('voiceLang').selectedOptions[0].text+' selected on this device. Sign in to sync it to your other device.';});
 function startListening(){
- if(!voiceMode||voiceProcessing)return;
- // Chrome on Android can fire both recognition.onend and the teacher's
- // speech-complete callback. Reuse one restart path so two recognizers never
- // compete for the 3.5 mm headset microphone/audio route.
- if(speechRec)return;
+ if(!voiceMode||voiceProcessing||speechRec)return;
+ // Keep one recognition instance alive for the conversation. Repeatedly
+ // stopping and recreating Android Chrome SpeechRecognition can force the
+ // 3.5 mm headset audio route to reconnect on every recognition cycle.
  if(startListening.restartTimer){clearTimeout(startListening.restartTimer);startListening.restartTimer=null;}
  SpeechRecognitionCtor=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SpeechRecognitionCtor){voiceMode=false;$('voiceMessage').textContent='🎙️ Start live voice conversation';$('chatStatus').textContent='Voice input is not supported in this browser. Try Chrome.';return;}
@@ -649,34 +648,36 @@ function startListening(){
   speechRec=recognition;
   recognition.lang=$('voiceLang').value;
   recognition.interimResults=false;
-  recognition.continuous=false;
+  recognition.continuous=true;
   recognition.maxAlternatives=1;
   recognition.onstart=()=>{$('chatStatus').textContent='Listening… speak naturally.'};
   recognition.onresult=e=>{
-   const spoken=e.results?.[0]?.[0]?.transcript||'';
-   if(spoken&&voiceMode&&!voiceProcessing){voiceProcessing=true;sendQuestion(spoken,true);}
+   for(let i=e.resultIndex||0;i<e.results.length;i++){
+    const result=e.results[i];
+    if(result.isFinal){
+     const spoken=result[0]?.transcript||'';
+     if(spoken&&voiceMode&&!voiceProcessing){
+      voiceProcessing=true;
+      // Pause recognition while the teacher answers; it is restarted once
+      // after playback completes, never in a rapid onend loop.
+      try{recognition.stop()}catch{}
+      sendQuestion(spoken,true);
+     }
+    }
+   }
   };
   recognition.onerror=e=>{
    if(voiceMode&&e.error!=='no-speech')$('chatStatus').textContent='Microphone: '+e.error;
   };
   recognition.onend=()=>{
    if(speechRec===recognition)speechRec=null;
-   // Only restart if no reply is being prepared/spoken. The onDone callback
-   // also calls startListening; the guard above coalesces both requests.
-   if(voiceMode&&!voiceProcessing){
-    startListening.restartTimer=setTimeout(()=>{
-     startListening.restartTimer=null;
-     startListening();
-    },700);
-   }
+   // No automatic rapid restart. The teacher's speech-complete callback
+   // explicitly starts the next listening turn after audio playback.
   };
   recognition.start();
  }catch(e){
-  if(speechRec)speechRec=null;
-  if(voiceMode){
-   $('chatStatus').textContent='Could not start the microphone: '+(e.message||e);
-   startListening.restartTimer=setTimeout(()=>{startListening.restartTimer=null;startListening()},1200);
-  }
+  speechRec=null;
+  $('chatStatus').textContent='Could not start the microphone: '+(e.message||e);
  }
 }
 function createLiveTeacherModel(){
