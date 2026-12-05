@@ -151,14 +151,30 @@ async function teachCurrentStep(){
  const isSargam=['singing','hindustani'].includes($('subject').value);
  $('lessonText').textContent=topic+' — '+instruction;
  if(isSargam){$('sargamText').textContent='TEACHER STEP: '+topic+'. '+instruction+' Select a swara card to hear its reference tone and see its target Hz. Sing it back, then use Sing & check pitch. The meter checks one steady note at a time.';}
- if(!chatSession){$('chatStatus').textContent='AI is not connected. Lesson outline is shown above.';return;}
+ if(!chatSession){
+  try{
+   const fallback=await localizeSpeechText(topic+'. '+instruction,selectedLanguageName(),$('voiceLang').value);
+   $('lessonText').textContent=fallback;addMsg('Teacher',fallback);
+   $('chatStatus').textContent='AI chat is unavailable. Speaking the lesson with the device voice.';
+   read(fallback,()=>{voiceProcessing=false;if(voiceMode)startListening();});
+  }catch(error){$('chatStatus').textContent='AI is not connected and the lesson could not be translated: '+(error.message||error);}
+  return;
+ }
  try{
   $('chatStatus').textContent='Preparing '+topic+'…';
   const controls=getVisibleControlGuide();const ask='You are teaching the student AND guiding them through this exact website screen. Teach only this current step in '+selectedLanguageName()+'. Subject: '+$('subject').selectedOptions[0].text+'. Step '+(activeStep+1)+' of '+activeSteps.length+': '+topic+'. Teaching material: '+instruction+'. CURRENT VISIBLE WEBSITE CONTROLS (use these exact labels only):\n'+controls+'\nFirst explain the current lesson in one short sentence. Then tell the student exactly which visible control to tap, where it is (for example, in the Sargam keyboard/practice controls/lesson step panel), what to select or switch on, and what they should see/hear next. Give one action at a time and wait. Do not ask them to press a control that is absent, hidden or disabled. Do not teach the next step yet.';
   const result=await chatSession.sendMessage(ask);
   let reply=await localizeSpeechText(result.response.text().trim(),selectedLanguageName(),$('voiceLang').value);
   lastLesson=reply;$('lessonText').textContent=reply;addMsg('Teacher',reply);read(reply,()=>{voiceProcessing=false;if(voiceMode)startListening()});
- }catch(e){$('chatStatus').textContent='Lesson step error: '+(e.message||e);}
+ }catch(e){
+  console.error('Lesson step AI response failed:',e);
+  try{
+   const fallback=await localizeSpeechText(topic+'. '+instruction,selectedLanguageName(),$('voiceLang').value);
+   $('lessonText').textContent=fallback;addMsg('Teacher',fallback);
+   $('chatStatus').textContent='Using the built-in lesson voice because the AI lesson response failed.';
+   read(fallback,()=>{voiceProcessing=false;if(voiceMode)startListening();});
+  }catch(languageError){$('chatStatus').textContent='Lesson step error: '+(languageError.message||languageError);}
+ }
 }
 
 const lessons={
@@ -476,8 +492,15 @@ async function localizeSpeechText(text,languageName,languageCode){
  const translator=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',generationConfig:{temperature:0.05,maxOutputTokens:220}});
  const prompt='Translate the following music-teacher message into '+languageName+' ('+languageCode+'). The result MUST be entirely in the selected language and its normal native writing system. Do not leave English sentences untranslated. Keep proper names, musical note names such as Sa/Re/Ga/Ma, note labels, numbers, Hz values, and exact on-screen button/control labels in English only when they are literal interface labels the student must find. Do not add explanations, greetings, or new instructions. Return only the translated message.\n\nMESSAGE:\n'+source;
  const result=await translator.generateContent(prompt);
- const translated=String(result.response.text()||'').trim();
+ let translated=String(result.response.text()||'').trim();
  if(!translated)throw new Error('The selected-language translation returned no text.');
+ const scriptPattern=languageCode==='mr-IN'||languageCode==='hi-IN'?/[\\u0900-\\u097F]/:null;
+ if(scriptPattern&&!scriptPattern.test(translated)){
+  const strict=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',generationConfig:{temperature:0,maxOutputTokens:260}});
+  const retry=await strict.generateContent('You are a native '+languageName+' music teacher. Rewrite this complete message in fluent natural '+languageName+' using ONLY its native script. Do not write English sentences. Keep only exact interface button labels such as Sing & check pitch in English. Return only the rewritten message:\\n'+translated);
+  translated=String(retry.response.text()||'').trim();
+ }
+ if(scriptPattern&&!scriptPattern.test(translated))throw new Error('The AI did not return the selected language. Please retry the lesson.');
  return translated;
 }
 
