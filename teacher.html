@@ -54,7 +54,7 @@
 </section>
 <section class="panel" id="sargamPractice" style="margin-top:16px">
 <div class="eyebrow">HINDUSTANI VOCAL · FIRST LESSON</div><h2>Shuddha Sargam Practice</h2>
-<p class="small">Choose your Sa. The note references are electronic pitch guides, not human singing. Start gently and sing each phrase after listening.</p><p class="small">Choose your Sa (tonic). Each swara below has its own reference tone and frequency. Play one note, sing along, then use the microphone pitch meter to check how close you are. This checks one steady note at a time; it does not automatically grade a whole song.</p>
+<p class="small">Choose your Sa. The AI teacher speaks with a natural live voice. Note tones are calibrated electronic references; use the microphone coach to check each sung note.</p><p class="small">Choose your Sa (tonic). Each swara below has its own reference tone and frequency. Play one note, sing along, then use the microphone pitch meter to check how close you are. This gives an approximate single-note practice score; it does not grade a whole song or replace a vocal coach.</p>
 <div class="panel" style="margin:12px 0;background:#0b0a0c">
  <div class="eyebrow">HARMONIUM · COMPLETE SWARA KEYBOARD</div><p class="small">All eight Sargam keys stay visible. The teacher highlights the current key; choose your Sa scale below.</p>
  <div id="swaraGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px"></div>
@@ -92,7 +92,7 @@
 </script>
 <script type="module">
 window.__mmTeacherModuleStarted=true;
-import('./teacher-app.js?v=77').catch(error=>{
+import('./teacher-app.js?v=78').catch(error=>{
  const message='TEACHER APP MODULE FAILED: '+(error?.message||String(error));
  for(const id of ['chatStatus','status']){
   const el=document.getElementById(id);
