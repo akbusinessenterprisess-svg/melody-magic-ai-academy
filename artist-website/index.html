@@ -79,7 +79,7 @@ async function loadOwnerPhotos(){
   if(!data.photos.length){ownerGallery.textContent='No photos uploaded yet.';return;}
   data.photos.forEach(photo=>{
     const row=document.createElement('div');row.className='owner-photo';
-    const img=document.createElement('img');img.src=photo.url;img.alt=photo.caption||photo.name;
+    const img=document.createElement('img');if(photo.published){img.src=photo.url;img.alt=photo.caption||photo.name;}else{img.alt='Hidden photograph';img.style.background='#28231b';img.style.objectFit='contain';}
     const info=document.createElement('div');const title=document.createElement('strong');title.textContent=photo.caption||photo.name;
     const small=document.createElement('small');small.textContent=photo.published?'Published on website':'Hidden from visitors';
     const actions=document.createElement('div');actions.className='owner-actions';
