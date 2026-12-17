@@ -1,3 +1,4 @@
 [build]
   publish = "artist-website"
   command = ""
+  functions = "netlify/functions"
