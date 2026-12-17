@@ -124,7 +124,7 @@ export default async (req) => {
       const id = crypto.randomUUID();
       const key = `photos/${id}`;
       const caption = String(form.get("caption") || "").trim().slice(0, 140);
-      await store.set(key, bytes, {
+      await store.set(key, bytes.buffer, {
         metadata: {
           name: safeName(file.name),
           caption,
